@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { Color, CylinderGeometry, IcosahedronGeometry, InstancedMesh, MeshStandardMaterial, Object3D } from "three";
-import type { Matrix4 } from "three";
+import { CanvasTexture, Color, CylinderGeometry, IcosahedronGeometry, MeshStandardMaterial, Object3D, RepeatWrapping, SRGBColorSpace } from "three";
+import type { InstancedMesh, Matrix4 } from "three";
 import type { ReactElement, RefObject } from "react";
 import { mulberry32 } from "../sim/geometry";
 import { surfaceTexture } from "./textures";
@@ -98,7 +98,7 @@ export function Forest({ trees, palette }: ForestProps): ReactElement {
   const branches = useRef<InstancedMesh>(null);
   const leaves = useRef<InstancedMesh>(null);
   const bark = useMemo(() => surfaceTexture(palette.wood, palette.pitch, "wood"), [palette]);
-  const leafTexture = useMemo(() => {
+  const leafTexture = useMemo((): CanvasTexture => {
     const canvas = document.createElement("canvas");
     canvas.width = 32;
     canvas.height = 32;
@@ -113,8 +113,12 @@ export function Forest({ trees, palette }: ForestProps): ReactElement {
         context.fillRect(random() * 32, random() * 32, 1, 1);
       }
     }
-    return new (bark.constructor as typeof bark.constructor)(canvas);
-  }, [bark]);
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.wrapS = RepeatWrapping;
+    texture.wrapT = RepeatWrapping;
+    return texture;
+  }, []);
   const matrices = useMemo(() => makeForest(trees, palette), [trees, palette]);
   const trunkGeometry = useMemo(() => new CylinderGeometry(0.055, 0.12, 1, 7), []);
   const branchGeometry = useMemo(() => new CylinderGeometry(0.03, 0.08, 1, 6), []);
@@ -152,4 +156,8 @@ export function Forest({ trees, palette }: ForestProps): ReactElement {
     <instancedMesh ref={branches} args={[branchGeometry, barkMaterial, matrices.branches.length]} castShadow receiveShadow />
     <instancedMesh ref={leaves} args={[leafGeometry, leafMaterial, matrices.leaves.length]} receiveShadow />
   </group>;
+}
+
+export function Tree({ seed, height, palette }: { seed: number; height: number; palette: ScenePalette }): ReactElement {
+  return <Forest trees={[{ x: 0, z: 0, seed, height }]} palette={palette} />;
 }

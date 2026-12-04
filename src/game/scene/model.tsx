@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useGLTF } from "@react-three/drei";
 import { Box3, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import type { Group } from "three";
+import type { Object3D } from "three";
 import type { ReactElement } from "react";
 
 interface ModelProps {
@@ -16,7 +16,7 @@ export function Model({ url, height }: ModelProps): ReactElement {
   return <primitive object={object} />;
 }
 
-export function cloneNormalizedModel(scene: Group, height: number): Group {
+export function cloneNormalizedModel(scene: Object3D, height: number): Object3D {
   const copy = clone(scene);
   const box = new Box3().setFromObject(copy);
   const size = box.getSize(new Vector3());

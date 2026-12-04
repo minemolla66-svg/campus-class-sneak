@@ -1,21 +1,21 @@
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer, Sky, useGLTF } from "@react-three/drei";
-import { Suspense, useEffect, useMemo, useRef } from "react";
-import { Vector3 } from "three";
-import type { BufferGeometry, DirectionalLight, Group, Mesh, MeshBasicMaterial } from "three";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { BoxGeometry, Object3D, Vector3 } from "three";
+import type { BufferGeometry, DirectionalLight, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial } from "three";
 import type { ReactElement, RefObject } from "react";
 
-import characterAsset from "@/assets/models/school-character.glb.asset.json";
 import houseAsset from "@/assets/models/neighborhood-house.glb.asset.json";
 import type { BunkGame } from "../sim/game";
 import { keyboardInput } from "../sim/input";
 import type { GameInput } from "../sim/input";
-import { rectCenter } from "../sim/geometry";
+import { dist, rectCenter } from "../sim/geometry";
 import { alertLevel } from "../sim/suspicion";
 import type { Barrier, GuardDef } from "../sim/types";
 import { Model } from "./model";
+import { AnimatedPerson, FIELDER_MODELS, FRIEND_MODELS, GUARD_MODELS } from "./person";
 import { SceneLabel } from "./label";
-import { Tree } from "./tree";
+import { Forest } from "./tree";
 import { surfaceTexture } from "./textures";
 import type { ScenePalette } from "./palette";
 
@@ -28,6 +28,23 @@ interface SceneProps {
 }
 
 type ConeMesh = Mesh<BufferGeometry, MeshBasicMaterial>;
+
+const TREE_LAYOUT: Array<{ x: number; z: number; seed: number; height: number }> = [
+  { x: 2, z: 9.2, seed: 3, height: 3.6 },
+  { x: 8, z: 9.4, seed: 20, height: 4.3 },
+  { x: 1, z: 14, seed: 37, height: 5 },
+  { x: 23, z: 15.2, seed: 54, height: 3.6 },
+  { x: -2, z: -1, seed: 71, height: 4.3 },
+  { x: 25, z: -1, seed: 88, height: 5 },
+  { x: -6, z: 18, seed: 105, height: 3.6 },
+  { x: 30, z: 18, seed: 122, height: 4.3 },
+  { x: -7, z: 2, seed: 139, height: 5 },
+  { x: 31, z: 3, seed: 156, height: 3.6 },
+  { x: 14, z: 22, seed: 173, height: 4.3 },
+  { x: 4, z: 21, seed: 190, height: 5 },
+];
+
+const FIELDER_POSITIONS: ReadonlyArray<[number, number]> = [[12, 15.6], [18, 14.5], [5, 14.5]];
 
 /** Third-person chase camera feel. */
 const CAMERA_DISTANCE = 6.2;
@@ -47,7 +64,7 @@ function wrapAngle(angle: number): number {
 
 export function GameScene(props: SceneProps): ReactElement {
   return (
-    <Canvas shadows dpr={[1, 1.75]} camera={{ position: [10, 3, 6], fov: 55, near: 0.1, far: 500 }} gl={{ antialias: true, alpha: false }}>
+    <Canvas shadows dpr={[1, 1.5]} camera={{ position: [10, 3, 6], fov: 55, near: 0.1, far: 500 }} gl={{ antialias: false, alpha: false, powerPreference: "high-performance" }}>
       <World {...props} />
     </Canvas>
   );
@@ -142,6 +159,13 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
     }
     for (const barrier of game.level.barriers) {
       const group = barrierRefs.current.get(barrier.id);
+      if (barrier.look === "door") {
+        if (group !== undefined) {
+          const target = barrier.openFlag !== undefined && game.flags.has(barrier.openFlag) ? -Math.PI / 2 : 0;
+          group.rotation.y += (target - group.rotation.y) * (1 - Math.exp(-7 * dt));
+        }
+        continue;
+      }
       if (group !== undefined) {
         group.visible = barrier.openFlag === undefined || !game.flags.has(barrier.openFlag);
       }
@@ -202,7 +226,7 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
       <Sky distance={400} sunPosition={[-40, 30, 20]} turbidity={6} rayleigh={1.4} mieCoefficient={0.006} mieDirectionalG={0.85} />
       <ambientLight intensity={0.35} />
       <hemisphereLight args={[palette.sky, palette.grass, 0.9]} />
-      <directionalLight ref={sun} position={[-8, 18, 4]} intensity={2.6} color="#fff1d6" castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-14} shadow-camera-right={14} shadow-camera-top={14} shadow-camera-bottom={-14} shadow-camera-far={60} shadow-bias={-0.0004} shadow-normalBias={0.02} />
+      <directionalLight ref={sun} position={[-8, 18, 4]} intensity={2.6} color="#fff1d6" castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-14} shadow-camera-right={14} shadow-camera-top={14} shadow-camera-bottom={-14} shadow-camera-far={60} shadow-bias={-0.0004} shadow-normalBias={0.02} />
       <Environment resolution={64}>
         <Lightformer intensity={1.5} position={[0, 10, 0]} rotation-x={Math.PI / 2} scale={[30, 30, 1]} />
         <Lightformer intensity={1} color={palette.sky} position={[-15, 5, 0]} rotation-y={Math.PI / 2} scale={[15, 15, 1]} />
@@ -226,15 +250,16 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
           </mesh>
         );
       })}
-      {game.level.barriers.map((barrier) => <group key={barrier.id} ref={(node) => { if (node !== null) { barrierRefs.current.set(barrier.id, node); } }}><Wall barrier={barrier} palette={palette} /></group>)}
+      {game.level.barriers.map((barrier) => barrier.look === "door"
+        ? <Door key={barrier.id} barrier={barrier} palette={palette} hingeRef={(node) => { if (node !== null) { barrierRefs.current.set(barrier.id, node); } else { barrierRefs.current.delete(barrier.id); } }} />
+        : <group key={barrier.id} ref={(node) => { if (node !== null) { barrierRefs.current.set(barrier.id, node); } }}><Wall barrier={barrier} palette={palette} /></group>)}
+      <ClassroomStructure palette={palette} />
       <mesh position={[12, 0.8, 0.08]}>
         <boxGeometry args={[5.5, 1.5, 0.15]} />
         <meshStandardMaterial color={palette.chalk} />
       </mesh>
       <group position={[12, 0, 0]}><SceneLabel text="অষ্টম শ্রেণি · অঙ্ক" background={palette.chalk} foreground={palette.paper} y={1.1} /></group>
       <mesh position={[12, 0.4, 1]} castShadow><boxGeometry args={[2, 0.7, 0.6]} /><meshStandardMaterial map={wood} /></mesh>
-      <mesh position={[0, 1, 2.2]} castShadow><boxGeometry args={[0.18, 2, 4.5]} /><meshStandardMaterial color={palette.wall} /></mesh>
-      <mesh position={[24, 1, 2.2]} castShadow><boxGeometry args={[0.18, 2, 4.5]} /><meshStandardMaterial color={palette.wall} /></mesh>
       {game.level.hides.map((spot) => {
         const center = rectCenter(spot.rect);
         return <group key={spot.id} position={[center.x, 0, center.z]}>
@@ -251,18 +276,30 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
         <mesh position={[0, 0.6, 0]}><boxGeometry args={[0.35, 0.035, 0.035]} /><meshStandardMaterial color={palette.wood} /></mesh>
       </group>)}
       <mesh ref={targetRef} position={[6.5, 0.05, 1.2]} rotation-x={-Math.PI / 2}><ringGeometry args={[0.35, 0.5, 32]} /><meshBasicMaterial color={palette.yellow} /></mesh>
-      {[[2, 9.2], [8, 9.4], [1, 14], [23, 15.2], [-2, -1], [25, -1], [-6, 18], [30, 18], [-7, 2], [31, 3], [14, 22], [4, 21]].map(([x, z], index) => <group key={`tree-${index}`} position={[x ?? 0, 0, z ?? 0]}><Tree seed={index * 17 + 3} height={3.6 + (index % 3) * 0.7} /></group>)}
+      <Forest trees={TREE_LAYOUT} palette={palette} />
       <Suspense fallback={null}>
         <Loaded onLoad={() => { loaded.current = true; }} />
-        {[[12, 15.6], [18, 14.5], [5, 14.5]].map(([x, z], index) => <group key={`fielder-${index}`} position={[x ?? 0, 0, z ?? 0]} rotation-y={Math.PI}><Model url={characterAsset.url} height={0.95} /></group>)}
+        {FIELDER_POSITIONS.map(([x, z], index) => {
+          const model = FIELDER_MODELS[index];
+          if (model === undefined) {
+            return null;
+          }
+          return <group key={`fielder-${index}`} position={[x, 0, z]} rotation-y={Math.PI}><AnimatedPerson url={model} height={1.45} getPose={() => "idle"} /></group>;
+        })}
         {game.party.map((person) => <group key={person.id} ref={(node) => { if (node !== null) { actors.current.set(person.id, node); } }} position={[person.pos.x, 0, person.pos.z]}>
-          <Model url={characterAsset.url} height={1.1} />
-          <mesh position={[0, 0.65, -0.27]} castShadow><boxGeometry args={[0.35, 0.4, 0.17]} /><meshStandardMaterial color={palette.teal} /></mesh>
+          <AnimatedPerson url={FRIEND_MODELS[person.id]} height={1.45} getPose={() => {
+            if (game.mode !== "play") {
+              return "idle";
+            }
+            if (person.id === game.active) {
+              return game.move === "run" ? "run" : game.move === "walk" || game.move === "crouch" ? "walk" : "idle";
+            }
+            return dist(person.pos, game.player().pos) > 1.2 ? "walk" : "idle";
+          }} />
           <SceneLabel text={person.id === "rafi" ? "রাফি" : person.id === "fatik" ? "ফটিক" : person.id === "tunu" ? "টুনু" : person.id === "motu" ? "বাবু" : "নীরা"} background={person.id === "rafi" ? palette.teal : palette.paper} foreground={person.id === "rafi" ? palette.paper : palette.ink} />
         </group>)}
         {game.guards.map((guard) => <group key={guard.def.id} ref={(node) => { if (node !== null) { actors.current.set(guard.def.id, node); } }}>
-          <Model url={characterAsset.url} height={1.3} />
-          <mesh position={[0, 1.15, 0]} castShadow><cylinderGeometry args={[0.2, 0.25, 0.12, 8]} /><meshStandardMaterial color={palette.wood} /></mesh>
+          <AnimatedPerson url={GUARD_MODELS[guard.def.kind]} height={guard.def.boss === true || guard.def.kind === "sir" ? 1.7 : 1.6} getPose={() => alertLevel(guard.meter) === "red" ? "run" : guard.wait > 0 ? "idle" : "walk"} />
           <SceneLabel text={guard.def.name} background={palette.paper} foreground={palette.ink} y={1.8} />
           <SightCone guard={guard.def} palette={palette} coneRef={(node) => { if (node !== null) { cones.current.set(guard.def.id, node); } }} />
         </group>)}
@@ -274,7 +311,6 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
 }
 
 function Loaded({ onLoad }: { onLoad: () => void }): null {
-  useGLTF(characterAsset.url);
   useGLTF(houseAsset.url);
   useEffect(onLoad, [onLoad]);
   return null;
@@ -283,10 +319,107 @@ function Loaded({ onLoad }: { onLoad: () => void }): null {
 function Wall({ barrier, palette }: { barrier: Barrier; palette: ScenePalette }): ReactElement {
   const center = rectCenter(barrier.rect);
   const bench = barrier.look === "bench";
-  const height = bench ? 0.4 : barrier.look === "low" ? 0.65 : barrier.look === "fence" ? 0.65 : barrier.look === "high" ? 1.8 : 1.05;
+  const height = bench ? 0.4 : barrier.look === "low" || barrier.look === "fence" ? 0.65 : barrier.look === "high" ? 2.2 : 1.05;
   return <group position={[center.x, 0, center.z]}>
-    <mesh position-y={height / 2} castShadow receiveShadow><boxGeometry args={[barrier.rect.x1 - barrier.rect.x0, height, barrier.rect.z1 - barrier.rect.z0]} /><meshStandardMaterial color={bench ? palette.wood : barrier.look === "door" ? palette.teal : palette.wall} roughness={0.85} /></mesh>
+    <mesh position-y={height / 2} castShadow receiveShadow><boxGeometry args={[barrier.rect.x1 - barrier.rect.x0, height, barrier.rect.z1 - barrier.rect.z0]} /><meshStandardMaterial color={bench ? palette.wood : palette.wall} roughness={0.85} /></mesh>
     {!bench && <mesh position-y={height + 0.04}><boxGeometry args={[barrier.rect.x1 - barrier.rect.x0 + 0.04, 0.1, barrier.rect.z1 - barrier.rect.z0 + 0.04]} /><meshStandardMaterial color={palette.wallTop} /></mesh>}
+  </group>;
+}
+
+interface ClassroomBox {
+  position: [number, number, number];
+  size: [number, number, number];
+}
+
+function boxMatrix(box: ClassroomBox): Matrix4 {
+  const object = new Object3D();
+  object.position.set(...box.position);
+  object.scale.set(...box.size);
+  object.updateMatrix();
+  return object.matrix.clone();
+}
+
+function writeClassroomBoxes(mesh: InstancedMesh | null, boxes: Array<ClassroomBox>): void {
+  if (mesh === null) {
+    return;
+  }
+  boxes.forEach((box, index) => {
+    mesh.setMatrixAt(index, boxMatrix(box));
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
+}
+
+function ClassroomStructure({ palette }: { palette: ScenePalette }): ReactElement {
+  const walls = useRef<InstancedMesh>(null);
+  const frames = useRef<InstancedMesh>(null);
+  const panes = useRef<InstancedMesh>(null);
+  const geometry = useMemo(() => new BoxGeometry(1, 1, 1), []);
+  const wallMaterial = useMemo(() => new MeshStandardMaterial({ color: palette.wall, roughness: 0.9 }), [palette.wall]);
+  const frameMaterial = useMemo(() => new MeshStandardMaterial({ color: palette.wood, roughness: 0.75 }), [palette.wood]);
+  const paneMaterial = useMemo(() => new MeshStandardMaterial({ color: palette.sky, roughness: 0.22, metalness: 0.08, transparent: true, opacity: 0.48, depthWrite: false }), [palette.sky]);
+  const wallBoxes = useMemo(() => {
+    const boxes: Array<ClassroomBox> = [];
+    for (const x of [0.1, 23.9]) {
+      boxes.push({ position: [x, 0.35, 2.25], size: [0.18, 0.7, 4.5] });
+      boxes.push({ position: [x, 1.9, 2.25], size: [0.18, 0.6, 4.5] });
+      boxes.push({ position: [x, 1.225, 0.3], size: [0.18, 0.85, 0.6] });
+      boxes.push({ position: [x, 1.225, 2.25], size: [0.18, 0.85, 0.95] });
+      boxes.push({ position: [x, 1.225, 4.2], size: [0.18, 0.85, 0.6] });
+    }
+    return boxes;
+  }, []);
+  const frameBoxes = useMemo(() => {
+    const boxes: Array<ClassroomBox> = [];
+    for (const side of [{ x: 0.1, outward: -1 }, { x: 23.9, outward: 1 }]) {
+      for (const z of [1.15, 3.35]) {
+        boxes.push({ position: [side.x, 1.225, z - 0.52], size: [0.2, 0.85, 0.06] });
+        boxes.push({ position: [side.x, 1.225, z + 0.52], size: [0.2, 0.85, 0.06] });
+        boxes.push({ position: [side.x, 1.225, z], size: [0.2, 0.06, 1.04] });
+      }
+    }
+    return boxes;
+  }, []);
+  const paneBoxes = useMemo(() => {
+    const boxes: Array<ClassroomBox> = [];
+    for (const side of [{ x: 0.1, outward: -1 }, { x: 23.9, outward: 1 }]) {
+      for (const z of [1.15, 3.35]) {
+        boxes.push({ position: [side.x + side.outward * 0.11, 1.225, z], size: [0.035, 0.76, 0.94] });
+      }
+    }
+    return boxes;
+  }, []);
+
+  useLayoutEffect(() => {
+    writeClassroomBoxes(walls.current, wallBoxes);
+    writeClassroomBoxes(frames.current, frameBoxes);
+    writeClassroomBoxes(panes.current, paneBoxes);
+  }, [wallBoxes, frameBoxes, paneBoxes]);
+  useEffect(() => () => {
+    geometry.dispose();
+    wallMaterial.dispose();
+    frameMaterial.dispose();
+    paneMaterial.dispose();
+  }, [geometry, wallMaterial, frameMaterial, paneMaterial]);
+
+  return <group>
+    <instancedMesh ref={walls} args={[geometry, wallMaterial, wallBoxes.length]} castShadow receiveShadow />
+    <instancedMesh ref={frames} args={[geometry, frameMaterial, frameBoxes.length]} castShadow receiveShadow />
+    <instancedMesh ref={panes} args={[geometry, paneMaterial, paneBoxes.length]} />
+  </group>;
+}
+
+function Door({ barrier, palette, hingeRef }: { barrier: Barrier; palette: ScenePalette; hingeRef: (node: Group | null) => void }): ReactElement {
+  const center = rectCenter(barrier.rect);
+  const width = barrier.rect.x1 - barrier.rect.x0;
+  return <group position={[barrier.rect.x0, 0, center.z]}>
+    <mesh position={[0.06, 1.1, 0]} castShadow><boxGeometry args={[0.12, 2.2, 0.18]} /><meshStandardMaterial color={palette.wallTop} /></mesh>
+    <mesh position={[width - 0.06, 1.1, 0]} castShadow><boxGeometry args={[0.12, 2.2, 0.18]} /><meshStandardMaterial color={palette.wallTop} /></mesh>
+    <mesh position={[width / 2, 2.14, 0]} castShadow><boxGeometry args={[width, 0.12, 0.18]} /><meshStandardMaterial color={palette.wallTop} /></mesh>
+    <group ref={hingeRef}>
+      <mesh position={[width / 2, 1.05, 0]} castShadow receiveShadow><boxGeometry args={[width - 0.12, 2.1, 0.12]} /><meshStandardMaterial color={palette.wood} roughness={0.72} /></mesh>
+      <mesh position={[width - 0.24, 1, 0.08]}><sphereGeometry args={[0.055, 8, 8]} /><meshStandardMaterial color={palette.yellow} metalness={0.3} roughness={0.35} /></mesh>
+    </group>
   </group>;
 }
 
