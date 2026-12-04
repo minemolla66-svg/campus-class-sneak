@@ -1,0 +1,48 @@
+import { r } from "../geometry";
+import type { Barrier, BarrierLook } from "../types";
+
+const T = 0.3;
+
+/** Horizontal wall along z from x0 to x1, leaving the given [a, b] gaps open. */
+export function hwall(
+  id: string,
+  z: number,
+  x0: number,
+  x1: number,
+  gaps: [number, number][],
+  look: BarrierLook = "wall",
+  blocksSight = true,
+): Barrier[] {
+  const out: Barrier[] = [];
+  let cur = x0;
+  const sorted = [...gaps].sort((a, b) => a[0] - b[0]);
+  sorted.forEach(([a, b], i) => {
+    if (a > cur) {
+      out.push({ id: `${id}-${i}`, rect: r(cur, z - T / 2, a, z + T / 2), look, blocksSight });
+    }
+    cur = b;
+  });
+  if (cur < x1) {
+    out.push({ id: `${id}-end`, rect: r(cur, z - T / 2, x1, z + T / 2), look, blocksSight });
+  }
+  return out;
+}
+
+export function vwall(id: string, x: number, z0: number, z1: number, look: BarrierLook = "wall"): Barrier {
+  return { id, rect: r(x - T / 2, z0, x + T / 2, z1), look, blocksSight: true };
+}
+
+export function door(id: string, x0: number, x1: number, z: number, openFlag: string, look: BarrierLook = "door"): Barrier {
+  return { id, rect: r(x0, z - T / 2, x1, z + T / 2), look, blocksSight: true, openFlag };
+}
+
+/** Rows of class benches: each segment [x0, x1] at every z. */
+export function benches(id: string, zs: number[], segments: [number, number][]): Barrier[] {
+  const out: Barrier[] = [];
+  zs.forEach((z, i) => {
+    segments.forEach(([a, b], j) => {
+      out.push({ id: `${id}-${i}-${j}`, rect: r(a, z, b, z + 0.35), look: "bench", blocksSight: false });
+    });
+  });
+  return out;
+}
