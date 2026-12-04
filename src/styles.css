@@ -186,7 +186,7 @@
 }
 
 .bunk-app { position: relative; width: 100%; height: 100dvh; min-height: 600px; overflow: hidden; background: var(--game-sky); color: var(--game-ink); }
-.bunk-scene { position: absolute; inset: 72px 0 0; }
+.bunk-scene { position: absolute; inset: 72px 0 0; touch-action: none; }
 .bunk-header { position: relative; z-index: 20; height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 28px; border-bottom: 1px solid var(--game-line); background: var(--game-paper); }
 .bunk-brand { display: flex; align-items: center; gap: 12px; }
 .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; background: var(--game-yellow); border-radius: 50%; transform: rotate(-12deg); }
@@ -269,8 +269,8 @@ progress::-webkit-progress-value { background: var(--game-teal); }
 .level-stars svg { width: 15px; height: 15px; }
 .star-rewards { display: flex; gap: 12px; justify-content: center; margin: 16px 0; color: var(--game-yellow); }
 .star-rewards svg { width: 40px; height: 40px; }
-.joystick { display: none; width: 110px; height: 110px; border-radius: 50%; border: 2px solid var(--game-paper); background: oklch(0.99 0.004 100 / 0.45); position: relative; touch-action: none; }
-.joystick-stick { width: 48px; height: 48px; position: absolute; top: 29px; left: 29px; border-radius: 50%; background: var(--game-paper); border: 3px solid var(--game-teal); box-shadow: var(--game-shadow); pointer-events: none; }
+.joystick { display: none; width: 132px; height: 132px; border-radius: 50%; border: 2px solid var(--game-paper); background: oklch(0.99 0.004 100 / 0.45); position: relative; touch-action: none; }
+.joystick-stick { width: 52px; height: 52px; position: absolute; top: 38px; left: 38px; border-radius: 50%; background: var(--game-paper); border: 3px solid var(--game-teal); box-shadow: var(--game-shadow); pointer-events: none; }
 .loading-scene { position: absolute; inset: 0; display: grid; place-items: center; color: var(--game-teal); background: var(--game-sky); }
 @media (max-width: 700px) {
   .bunk-app { min-height: 540px; }

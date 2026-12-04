@@ -7,6 +7,7 @@ import { FIRST_LEVELS } from "../sim/levels/first-chapter";
 import { ALERT_LABEL, alertLevel, SITUPS_SECONDS, SITUPS_TAPS } from "../sim/suspicion";
 import { computeStars } from "../sim/progress";
 import type { GameInput } from "../sim/input";
+import { stickInput, STICK_RADIUS } from "../sim/input";
 import type { CharId, ExcuseId } from "../sim/types";
 
 const NAMES: Record<CharId, string> = { rafi: "রাফি", fatik: "ফটিক", tunu: "টুনু", motu: "বাবু", nira: "নীরা" };
@@ -153,10 +154,11 @@ function Joystick({ touch }: { touch: RefObject<GameInput> }): ReactElement {
     const x = event.clientX - rect.left - rect.width / 2;
     const y = event.clientY - rect.top - rect.height / 2;
     const length = Math.hypot(x, y);
-    const scale = Math.min(1, 35 / Math.max(1, length));
-    touch.current.right = x * scale / 35;
-    touch.current.forward = -y * scale / 35;
-    touch.current.run = length > 30;
+    const scale = Math.min(1, STICK_RADIUS / Math.max(1, length));
+    const next = stickInput(x, y);
+    touch.current.right = next.right;
+    touch.current.forward = next.forward;
+    touch.current.run = next.run;
     if (stick.current !== null) {
       stick.current.style.transform = `translate(${x * scale}px, ${y * scale}px)`;
     }

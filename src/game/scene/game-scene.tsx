@@ -7,7 +7,6 @@ import type { ReactElement, RefObject } from "react";
 
 import characterAsset from "@/assets/models/school-character.glb.asset.json";
 import houseAsset from "@/assets/models/neighborhood-house.glb.asset.json";
-import treeAsset from "@/assets/models/school-trees.glb.asset.json";
 import type { BunkGame } from "../sim/game";
 import { keyboardInput } from "../sim/input";
 import type { GameInput } from "../sim/input";
@@ -16,6 +15,7 @@ import { alertLevel } from "../sim/suspicion";
 import type { Barrier, GuardDef } from "../sim/types";
 import { Model } from "./model";
 import { SceneLabel } from "./label";
+import { Tree } from "./tree";
 import { surfaceTexture } from "./textures";
 import type { ScenePalette } from "./palette";
 
@@ -33,9 +33,12 @@ type ConeMesh = Mesh<BufferGeometry, MeshBasicMaterial>;
 const CAMERA_DISTANCE = 6.2;
 const CAMERA_HEIGHT = 3.6;
 const CAMERA_LOOK_HEIGHT = 1.1;
-const CAMERA_FOLLOW = 6;
-const CAMERA_AUTO_ALIGN = 1.4;
+const CAMERA_FOLLOW = 10;
+const CAMERA_TURN_SMOOTH = 8;
+const CAMERA_AUTO_ALIGN = 0.9;
+const CAMERA_ALIGN_MIN_FORWARD = 0.35;
 const DRAG_TURN = 0.006;
+const TOUCH_DRAG_TURN = 0.009;
 const DRAG_HOLD_SECONDS = 1.5;
 
 function wrapAngle(angle: number): number {
@@ -64,6 +67,7 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
   const eyeTarget = useRef(new Vector3());
   const sun = useRef<DirectionalLight>(null);
   const lastDrag = useRef(-10);
+  const viewYaw = useRef(game.cameraYaw);
   const grass = useMemo(() => surfaceTexture(palette.grass, palette.grassLight, "grass"), [palette]);
   const floor = useMemo(() => surfaceTexture(palette.floor, palette.floorLine, "floor"), [palette]);
   const wood = useMemo(() => surfaceTexture(palette.wood, palette.pitch, "wood"), [palette]);
@@ -78,17 +82,19 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
     const node = wrapper.current;
     let dragId: number | null = null;
     let lastX = 0;
+    let turnRate = DRAG_TURN;
     function down(event: PointerEvent): void {
       if (dragId === null) {
         dragId = event.pointerId;
         lastX = event.clientX;
+        turnRate = event.pointerType === "touch" ? TOUCH_DRAG_TURN : DRAG_TURN;
       }
     }
     function move(event: PointerEvent): void {
       if (event.pointerId !== dragId) {
         return;
       }
-      game.cameraYaw = wrapAngle(game.cameraYaw - (event.clientX - lastX) * DRAG_TURN);
+      game.cameraYaw = wrapAngle(game.cameraYaw - (event.clientX - lastX) * turnRate);
       lastX = event.clientX;
       lastDrag.current = game.clock;
     }
@@ -158,21 +164,24 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
         ballRef.current.position.set(12, 0.3, 15.1 - game.cricket.marker * 1.9);
       }
     }
-    const follow = 1 - Math.exp(-CAMERA_FOLLOW * dt);
+    const follow = ready.current ? 1 - Math.exp(-CAMERA_FOLLOW * dt) : 1;
     if (matchMode) {
       cameraTarget.current.set(12, 0.5, 15);
       eyeTarget.current.set(12, 2.6, 10.6);
+      aim.current.lerp(cameraTarget.current, follow);
+      eye.current.lerp(eyeTarget.current, follow);
     } else {
-      if (game.mode === "play" && game.move !== "idle" && game.clock - lastDrag.current > DRAG_HOLD_SECONDS) {
+      const walkingForward = input.forward > CAMERA_ALIGN_MIN_FORWARD && Math.abs(input.right) < input.forward;
+      if (game.mode === "play" && game.move !== "idle" && walkingForward && game.clock - lastDrag.current > DRAG_HOLD_SECONDS) {
         const behind = wrapAngle(player.yaw + Math.PI - game.cameraYaw);
         game.cameraYaw = wrapAngle(game.cameraYaw + behind * (1 - Math.exp(-CAMERA_AUTO_ALIGN * dt)));
       }
+      const turn = ready.current ? 1 - Math.exp(-CAMERA_TURN_SMOOTH * dt) : 1;
+      viewYaw.current = wrapAngle(viewYaw.current + wrapAngle(game.cameraYaw - viewYaw.current) * turn);
       cameraTarget.current.set(player.pos.x, CAMERA_LOOK_HEIGHT, player.pos.z);
-      eyeTarget.current.set(player.pos.x + Math.sin(game.cameraYaw) * CAMERA_DISTANCE, CAMERA_HEIGHT, player.pos.z + Math.cos(game.cameraYaw) * CAMERA_DISTANCE);
+      aim.current.lerp(cameraTarget.current, follow);
+      eye.current.set(aim.current.x + Math.sin(viewYaw.current) * CAMERA_DISTANCE, CAMERA_HEIGHT, aim.current.z + Math.cos(viewYaw.current) * CAMERA_DISTANCE);
     }
-    const snap = ready.current ? follow : 1;
-    aim.current.lerp(cameraTarget.current, snap);
-    eye.current.lerp(eyeTarget.current, snap);
     state.camera.position.copy(eye.current);
     state.camera.lookAt(aim.current);
     if (sun.current !== null) {
@@ -242,6 +251,7 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
         <mesh position={[0, 0.6, 0]}><boxGeometry args={[0.35, 0.035, 0.035]} /><meshStandardMaterial color={palette.wood} /></mesh>
       </group>)}
       <mesh ref={targetRef} position={[6.5, 0.05, 1.2]} rotation-x={-Math.PI / 2}><ringGeometry args={[0.35, 0.5, 32]} /><meshBasicMaterial color={palette.yellow} /></mesh>
+      {[[2, 9.2], [8, 9.4], [1, 14], [23, 15.2], [-2, -1], [25, -1], [-6, 18], [30, 18], [-7, 2], [31, 3], [14, 22], [4, 21]].map(([x, z], index) => <group key={`tree-${index}`} position={[x ?? 0, 0, z ?? 0]}><Tree seed={index * 17 + 3} height={3.6 + (index % 3) * 0.7} /></group>)}
       <Suspense fallback={null}>
         <Loaded onLoad={() => { loaded.current = true; }} />
         {[[12, 15.6], [18, 14.5], [5, 14.5]].map(([x, z], index) => <group key={`fielder-${index}`} position={[x ?? 0, 0, z ?? 0]} rotation-y={Math.PI}><Model url={characterAsset.url} height={0.95} /></group>)}
@@ -257,7 +267,7 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
           <SightCone guard={guard.def} palette={palette} coneRef={(node) => { if (node !== null) { cones.current.set(guard.def.id, node); } }} />
         </group>)}
         {[[-3, 6], [27, 6], [27, 12], [-3, 13]].map(([x, z], index) => <group key={index} position={[x ?? 0, 0, z ?? 0]} rotation-y={index % 2 === 0 ? 0 : Math.PI}><Model url={houseAsset.url} height={4} /></group>)}
-        {[[2, 9.2], [8, 9.4], [1, 14], [23, 15.2], [-2, -1], [25, -1]].map(([x, z], index) => <group key={index} position={[x ?? 0, 0, z ?? 0]}><Model url={treeAsset.url} height={3.3} /></group>)}
+        
       </Suspense>
     </>
   );
@@ -266,7 +276,6 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
 function Loaded({ onLoad }: { onLoad: () => void }): null {
   useGLTF(characterAsset.url);
   useGLTF(houseAsset.url);
-  useGLTF(treeAsset.url);
   useEffect(onLoad, [onLoad]);
   return null;
 }

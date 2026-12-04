@@ -13,3 +13,10 @@ The browser flow uses dev teleport and fixed timing to verify interactions and r
 ## Later releases in plan v3
 
 The attached plan schedules levels 6–20 and online multiplayer as subsequent chapter releases. They are not presented as playable in this first preview.
+## Requested next (open)
+
+- [ ] Give levels 2–5 their own maps, objectives and obstacles with at least 10 minutes of play each (currently they reuse the Level 1 map).
+- [ ] Realistic human characters — waiting on a licensed realistic .glb from the user; no free CC0 realistic people were available.
+- [x] Steadier third-person camera behind Rafi; drag to turn.
+- [x] Joystick with dead zone, walk/run by push distance, shown on all touch screens.
+- [x] Leafier procedural trees in place of the blocky ones.

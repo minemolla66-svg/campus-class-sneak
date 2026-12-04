@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cameraMovement, keyboardInput } from "./input";
+import { cameraMovement, keyboardInput, stickInput, STICK_RADIUS } from "./input";
 
 describe("camera-relative inputs", () => {
   it("moves keyboard W toward the fixed camera's forward direction", () => {
@@ -24,5 +24,23 @@ describe("camera-relative inputs", () => {
     const turned = cameraMovement(1, 0, Math.PI / 2);
     expect(turned.x).toBeCloseTo(-1);
     expect(turned.z).toBeCloseTo(0);
+  });
+});
+
+describe("touch joystick", () => {
+  it("ignores a small accidental thumb shift", () => {
+    expect(stickInput(3, -3)).toEqual({ forward: 0, right: 0, run: false });
+  });
+  it("walks at half push and runs only when pushed to the edge", () => {
+    const half = stickInput(0, -STICK_RADIUS / 2);
+    expect(half.forward).toBeGreaterThan(0.3);
+    expect(half.forward).toBeLessThan(0.6);
+    expect(half.run).toBe(false);
+    expect(stickInput(0, -STICK_RADIUS).run).toBe(true);
+    expect(stickInput(0, -STICK_RADIUS).forward).toBeCloseTo(1);
+  });
+  it("pushing up means forward and right means right", () => {
+    expect(stickInput(STICK_RADIUS, 0).right).toBeCloseTo(1);
+    expect(stickInput(0, STICK_RADIUS).forward).toBeCloseTo(-1);
   });
 });

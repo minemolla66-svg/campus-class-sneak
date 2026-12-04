@@ -25,3 +25,18 @@ export function keyboardInput(keys: ReadonlySet<string>): GameInput {
     run: keys.has("ShiftLeft") || keys.has("ShiftRight"),
   };
 }
+/** Touch joystick feel. */
+export const STICK_RADIUS = 46;
+export const STICK_DEADZONE = 0.15;
+export const STICK_RUN = 0.9;
+
+// Map a thumb offset in pixels (screen y grows downward) to analog movement input.
+export function stickInput(dx: number, dy: number): GameInput {
+  const length = Math.hypot(dx, dy);
+  const raw = Math.min(1, length / STICK_RADIUS);
+  if (raw < STICK_DEADZONE || length === 0) {
+    return { forward: 0, right: 0, run: false };
+  }
+  const strength = (raw - STICK_DEADZONE) / (1 - STICK_DEADZONE);
+  return { forward: -dy / length * strength, right: dx / length * strength, run: raw >= STICK_RUN };
+}
