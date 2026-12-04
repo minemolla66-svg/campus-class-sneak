@@ -9,13 +9,13 @@ export function hwall(
   z: number,
   x0: number,
   x1: number,
-  gaps: [number, number][],
+  gaps: Array<[number, number]>,
   look: BarrierLook = "wall",
   blocksSight = true,
-): Barrier[] {
-  const out: Barrier[] = [];
+): Array<Barrier> {
+  const out: Array<Barrier> = [];
   let cur = x0;
-  const sorted = [...gaps].sort((a, b) => a[0] - b[0]);
+  const sorted = gaps.toSorted((a, b) => a[0] - b[0]);
   sorted.forEach(([a, b], i) => {
     if (a > cur) {
       out.push({ id: `${id}-${i}`, rect: r(cur, z - T / 2, a, z + T / 2), look, blocksSight });
@@ -37,8 +37,8 @@ export function door(id: string, x0: number, x1: number, z: number, openFlag: st
 }
 
 // Rows of class benches: each segment [x0, x1] at every z.
-export function benches(id: string, zs: number[], segments: [number, number][]): Barrier[] {
-  const out: Barrier[] = [];
+export function benches(id: string, zs: Array<number>, segments: Array<[number, number]>): Array<Barrier> {
+  const out: Array<Barrier> = [];
   zs.forEach((z, i) => {
     segments.forEach(([a, b], j) => {
       out.push({ id: `${id}-${i}-${j}`, rect: r(a, z, b, z + 0.35), look: "bench", blocksSight: false });

@@ -81,8 +81,8 @@ export interface GuardDef {
   id: string;
   name: string;
   kind: GuardKind;
-  route: Waypoint[];
-  returnRoute?: Waypoint[];
+  route: Array<Waypoint>;
+  returnRoute?: Array<Waypoint>;
   view: number;
   fov: number;
   hear: { walk: number; run: number; brk: number };
@@ -93,7 +93,7 @@ export interface GuardDef {
   sleeper?: boolean;
   sleepAt?: Vec2;
   boss?: boolean;
-  detours?: Vec2[];
+  detours?: Array<Vec2>;
   phase?: Phase | "both";
   activeFlag?: string;
   // Hearing range for running on mud.
@@ -106,8 +106,8 @@ export interface Interactable {
   radius?: number;
   label: string;
   phase?: Phase;
-  requireFlags?: string[];
-  blockFlags?: string[];
+  requireFlags?: Array<string>;
+  blockFlags?: Array<string>;
   requireChar?: CharId;
   requireItem?: ItemId;
   requireGuardAway?: string;
@@ -116,7 +116,7 @@ export interface Interactable {
   give?: ItemId;
   consumes?: ItemId;
   cost?: number;
-  setFlags?: string[];
+  setFlags?: Array<string>;
   openBarrier?: string;
   excuseDoor?: { char: CharId; excuse?: ExcuseId; officeSeat?: Vec2 };
   climb?: { a: Vec2; b: Vec2 };
@@ -136,23 +136,23 @@ export interface Trigger {
   id: string;
   rect: Rect;
   phase?: Phase;
-  setFlags: string[];
-  requireFlags?: string[];
+  setFlags: Array<string>;
+  requireFlags?: Array<string>;
   allParty?: boolean;
-  blockFlags?: string[];
+  blockFlags?: Array<string>;
   dialog?: string;
   checkpoint?: string;
 }
 
 export interface Step {
   text: string;
-  flags: string[];
+  flags: Array<string>;
   target?: Vec2;
 }
 
 export interface DialogChoice {
   label: string;
-  setFlags?: string[];
+  setFlags?: Array<string>;
   highlight?: string;
   next?: string;
   teleport?: Vec2;
@@ -163,7 +163,7 @@ export interface DialogChoice {
 export interface DialogDef {
   speaker: string;
   text: string;
-  choices?: DialogChoice[];
+  choices?: Array<DialogChoice>;
   next?: string;
 }
 
@@ -172,7 +172,7 @@ export interface MatchConfig {
   target: number;
   balls: number;
   wickets: number;
-  bowlers: string[];
+  bowlers: Array<string>;
   idealPlay: string;
   slowFirst?: boolean;
   tunuDouble?: boolean;
@@ -200,24 +200,24 @@ export interface LevelDef {
   opponent: string;
   newSkill: string;
   twist: string;
-  team: CharId[];
+  team: Array<CharId>;
   width: number;
   height: number;
-  zones: Zone[];
-  barriers: Barrier[];
-  hides: HideSpot[];
-  noises: NoiseArea[];
-  interactables: Interactable[];
-  triggers: Trigger[];
-  guards: GuardDef[];
+  zones: Array<Zone>;
+  barriers: Array<Barrier>;
+  hides: Array<HideSpot>;
+  noises: Array<NoiseArea>;
+  interactables: Array<Interactable>;
+  triggers: Array<Trigger>;
+  guards: Array<GuardDef>;
   spawns: Partial<Record<CharId, Vec2>>;
   returnSpawn: Vec2;
-  escapeSteps: Step[];
-  returnSteps: Step[];
+  escapeSteps: Array<Step>;
+  returnSteps: Array<Step>;
   returnTime: number;
   returnLabel: string;
-  excuses: ExcuseId[];
-  classRects: Rect[];
+  excuses: Array<ExcuseId>;
+  classRects: Array<Rect>;
   // Flag meaning the party has left the school grounds.
   leftSchoolFlag: string;
   dialogs: Record<string, DialogDef>;
@@ -231,8 +231,8 @@ export interface LevelDef {
   controlSwitch?: boolean;
   headcount?: HeadcountDef;
   rainFlag?: string;
-  mudRects?: Rect[];
-  props?: Prop[];
+  mudRects?: Array<Rect>;
+  props?: Array<Prop>;
 }
 
 export interface Prop {

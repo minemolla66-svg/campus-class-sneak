@@ -25,6 +25,7 @@ export function thirdStar(rule: StarRule, s: RunStats): boolean {
     case "roofRoute":
       return s.routeRoof;
   }
+  return false;
 }
 
 export function computeStars(rule: StarRule, s: RunStats): [boolean, boolean, boolean] {

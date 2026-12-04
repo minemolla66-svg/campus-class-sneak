@@ -28,7 +28,7 @@ export function segmentHitsRect(a: Vec2, b: Vec2, rect: Rect): boolean {
   let t1 = 1;
   const dx = b.x - a.x;
   const dz = b.z - a.z;
-  const checks: [number, number][] = [
+  const checks: Array<[number, number]> = [
     [-dx, a.x - rect.x0],
     [dx, rect.x1 - a.x],
     [-dz, a.z - rect.z0],
@@ -76,10 +76,10 @@ export function rectCenter(rect: Rect): Vec2 {
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return (): number => {
-    a = (a + 0x6d2b79f5) >>> 0;
+    a = (a + 1_831_565_813) >>> 0;
     let t = a;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
   };
 }

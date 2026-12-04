@@ -1,1 +1,1 @@
-import "@react-three/fiber";
+export type { ThreeElements } from "@react-three/fiber";
