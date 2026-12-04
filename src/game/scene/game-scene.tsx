@@ -1,8 +1,8 @@
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer, Sky, useGLTF } from "@react-three/drei";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { BoxGeometry, Object3D, Vector3 } from "three";
-import type { BufferGeometry, DirectionalLight, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial } from "three";
+import { BoxGeometry, MeshStandardMaterial, Object3D, Vector3 } from "three";
+import type { BufferGeometry, DirectionalLight, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial } from "three";
 import type { ReactElement, RefObject } from "react";
 
 import houseAsset from "@/assets/models/neighborhood-house.glb.asset.json";
