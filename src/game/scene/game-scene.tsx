@@ -1,8 +1,8 @@
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Environment, Lightformer, useGLTF } from "@react-three/drei";
+import { Environment, Lightformer, Sky, useGLTF } from "@react-three/drei";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import { Vector3 } from "three";
-import type { BufferGeometry, Group, Mesh, MeshBasicMaterial } from "three";
+import type { BufferGeometry, DirectionalLight, Group, Mesh, MeshBasicMaterial } from "three";
 import type { ReactElement, RefObject } from "react";
 
 import characterAsset from "@/assets/models/school-character.glb.asset.json";
@@ -29,9 +29,22 @@ interface SceneProps {
 
 type ConeMesh = Mesh<BufferGeometry, MeshBasicMaterial>;
 
+/** Third-person chase camera feel. */
+const CAMERA_DISTANCE = 5.2;
+const CAMERA_HEIGHT = 2.7;
+const CAMERA_LOOK_HEIGHT = 1.1;
+const CAMERA_FOLLOW = 6;
+const CAMERA_AUTO_ALIGN = 1.4;
+const DRAG_TURN = 0.006;
+const DRAG_HOLD_SECONDS = 1.5;
+
+function wrapAngle(angle: number): number {
+  return Math.atan2(Math.sin(angle), Math.cos(angle));
+}
+
 export function GameScene(props: SceneProps): ReactElement {
   return (
-    <Canvas orthographic shadows dpr={[1, 1.5]} camera={{ position: [20, 23, 22], zoom: 40, near: 0.1, far: 140 }} gl={{ antialias: true, alpha: false }}>
+    <Canvas shadows dpr={[1, 1.75]} camera={{ position: [10, 3, 6], fov: 55, near: 0.1, far: 500 }} gl={{ antialias: true, alpha: false }}>
       <World {...props} />
     </Canvas>
   );
@@ -47,6 +60,10 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
   const loaded = useRef(false);
   const aim = useRef(new Vector3(12, 0, 7));
   const cameraTarget = useRef(new Vector3());
+  const eye = useRef(new Vector3(10, 3, 6));
+  const eyeTarget = useRef(new Vector3());
+  const sun = useRef<DirectionalLight>(null);
+  const lastDrag = useRef(-10);
   const grass = useMemo(() => surfaceTexture(palette.grass, palette.grassLight, "grass"), [palette]);
   const floor = useMemo(() => surfaceTexture(palette.floor, palette.floorLine, "floor"), [palette]);
   const wood = useMemo(() => surfaceTexture(palette.wood, palette.pitch, "wood"), [palette]);
@@ -56,6 +73,41 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
     floor.dispose();
     wood.dispose();
   }, [grass, floor, wood]);
+
+  useEffect(() => {
+    const node = wrapper.current;
+    let dragId: number | null = null;
+    let lastX = 0;
+    function down(event: PointerEvent): void {
+      if (dragId === null) {
+        dragId = event.pointerId;
+        lastX = event.clientX;
+      }
+    }
+    function move(event: PointerEvent): void {
+      if (event.pointerId !== dragId) {
+        return;
+      }
+      game.cameraYaw = wrapAngle(game.cameraYaw - (event.clientX - lastX) * DRAG_TURN);
+      lastX = event.clientX;
+      lastDrag.current = game.clock;
+    }
+    function up(event: PointerEvent): void {
+      if (event.pointerId === dragId) {
+        dragId = null;
+      }
+    }
+    node?.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      node?.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+  }, [game, wrapper]);
 
   useFrame((state, frameDelta) => {
     const dt = Math.min(frameDelta, 0.05);
@@ -106,15 +158,26 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
         ballRef.current.position.set(12, 0.3, 15.1 - game.cricket.marker * 1.9);
       }
     }
-    const viewX = matchMode ? 12 : Math.max(6, Math.min(19, player.pos.x + 2));
-    const viewZ = matchMode ? 13 : Math.max(4, Math.min(12, player.pos.z + 3));
-    aim.current.lerp(cameraTarget.current.set(viewX, 0, viewZ), 1 - Math.exp(-4 * dt));
-    state.camera.position.set(aim.current.x + 8, 22, aim.current.z + 10);
+    const follow = 1 - Math.exp(-CAMERA_FOLLOW * dt);
+    if (matchMode) {
+      cameraTarget.current.set(12, 0.5, 15);
+      eyeTarget.current.set(12, 2.6, 10.6);
+    } else {
+      if (game.mode === "play" && game.move !== "idle" && game.clock - lastDrag.current > DRAG_HOLD_SECONDS) {
+        const behind = wrapAngle(player.yaw + Math.PI - game.cameraYaw);
+        game.cameraYaw = wrapAngle(game.cameraYaw + behind * (1 - Math.exp(-CAMERA_AUTO_ALIGN * dt)));
+      }
+      cameraTarget.current.set(player.pos.x, CAMERA_LOOK_HEIGHT, player.pos.z);
+      eyeTarget.current.set(player.pos.x + Math.sin(game.cameraYaw) * CAMERA_DISTANCE, CAMERA_HEIGHT, player.pos.z + Math.cos(game.cameraYaw) * CAMERA_DISTANCE);
+    }
+    aim.current.lerp(cameraTarget.current, follow);
+    eye.current.lerp(eyeTarget.current, follow);
+    state.camera.position.copy(eye.current);
     state.camera.lookAt(aim.current);
-    if ("zoom" in state.camera) {
-      const zoom = state.size.width < 700 ? Math.max(24, state.size.width / 15) : Math.min(52, state.size.width / 27);
-      state.camera.zoom = zoom;
-      state.camera.updateProjectionMatrix();
+    if (sun.current !== null) {
+      sun.current.position.set(aim.current.x - 9, 18, aim.current.z + 6);
+      sun.current.target.position.set(aim.current.x, 0, aim.current.z);
+      sun.current.target.updateMatrixWorld();
     }
     if (loaded.current && !ready.current && wrapper.current !== null) {
       wrapper.current.dataset["sceneReady"] = "1";
@@ -125,13 +188,19 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
   return (
     <>
       <color attach="background" args={[palette.sky]} />
-      <ambientLight intensity={0.8} />
-      <hemisphereLight args={[palette.paper, palette.grass, 1.1]} />
-      <directionalLight position={[-8, 22, 4]} intensity={2.1} castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-30} shadow-camera-right={30} shadow-camera-top={30} shadow-camera-bottom={-30} shadow-bias={-0.001} />
+      <fog attach="fog" args={[palette.sky, 22, 75]} />
+      <Sky distance={400} sunPosition={[-40, 30, 20]} turbidity={6} rayleigh={1.4} mieCoefficient={0.006} mieDirectionalG={0.85} />
+      <ambientLight intensity={0.35} />
+      <hemisphereLight args={[palette.sky, palette.grass, 0.9]} />
+      <directionalLight ref={sun} position={[-8, 18, 4]} intensity={2.6} color="#fff1d6" castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-14} shadow-camera-right={14} shadow-camera-top={14} shadow-camera-bottom={-14} shadow-camera-far={60} shadow-bias={-0.0004} shadow-normalBias={0.02} />
       <Environment resolution={64}>
         <Lightformer intensity={1.5} position={[0, 10, 0]} rotation-x={Math.PI / 2} scale={[30, 30, 1]} />
         <Lightformer intensity={1} color={palette.sky} position={[-15, 5, 0]} rotation-y={Math.PI / 2} scale={[15, 15, 1]} />
       </Environment>
+      <mesh position={[12, -0.36, 8]} rotation-x={-Math.PI / 2} receiveShadow>
+        <planeGeometry args={[240, 240]} />
+        <meshStandardMaterial color={palette.grass} roughness={1} />
+      </mesh>
       <mesh position={[12, -0.35, 8]} receiveShadow>
         <boxGeometry args={[35, 0.6, 26]} />
         <meshStandardMaterial color={palette.grass} map={grass} roughness={1} />

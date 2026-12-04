@@ -1,7 +1,7 @@
 import { classifyTiming, resolveDelivery, resolveShot, retryTarget } from "./cricket";
 import type { Shot } from "./cricket";
 import { angleDiff, angleTo, circleHitsRect, dist, inRect, mulberry32, segmentHitsRect } from "./geometry";
-import { cameraMovement } from "./input";
+import { cameraMovement, DEFAULT_CAMERA_YAW } from "./input";
 import type { GameInput } from "./input";
 import { getLevel } from "./levels/first-chapter";
 import { computeStars, EMPTY_SAVE, mergeStars, nextReputation } from "./progress";
@@ -82,6 +82,7 @@ export class BunkGame {
   crouching = false;
   move: Move = "idle";
   teacherWatching = false;
+  cameraYaw = DEFAULT_CAMERA_YAW;
   teacherPenalty = 0;
   excuseClock = 0;
   dialogId = "";
@@ -432,7 +433,7 @@ export class BunkGame {
       }
     }
     const player = this.player();
-    const movement = cameraMovement(input.forward, input.right);
+    const movement = cameraMovement(input.forward, input.right, this.cameraYaw);
     const moving = Math.hypot(movement.x, movement.z) > 0.05;
     this.move = moving ? (this.crouching ? "crouch" : input.run ? "run" : "walk") : "idle";
     const speed = this.crouching ? CROUCH_SPEED : input.run ? RUN_SPEED : WALK_SPEED;

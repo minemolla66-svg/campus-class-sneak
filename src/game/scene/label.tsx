@@ -22,5 +22,5 @@ export function SceneLabel({ text, background, foreground, y = 1.6 }: { text: st
     return result;
   }, [text, background, foreground]);
   useEffect(() => () => { texture.dispose(); }, [texture]);
-  return <sprite position={[0, y, 0]} scale={[1.7, 0.43, 1]}><spriteMaterial map={texture} depthTest={false} /></sprite>;
+  return <sprite position={[0, y, 0]} scale={[1.1, 0.28, 1]}><spriteMaterial map={texture} depthTest={false} /></sprite>;
 }

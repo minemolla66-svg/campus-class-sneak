@@ -17,4 +17,12 @@ describe("camera-relative inputs", () => {
     const diagonal = cameraMovement(1, 1);
     expect(Math.hypot(diagonal.x, diagonal.z)).toBeCloseTo(1);
   });
+  it("moves W away from the camera after the player turns it", () => {
+    const behindSouth = cameraMovement(1, 0, 0);
+    expect(behindSouth.x).toBeCloseTo(0);
+    expect(behindSouth.z).toBeCloseTo(-1);
+    const turned = cameraMovement(1, 0, Math.PI / 2);
+    expect(turned.x).toBeCloseTo(-1);
+    expect(turned.z).toBeCloseTo(0);
+  });
 });

@@ -59,5 +59,6 @@ them unused.
 - Mount the home game with `ssr: false`, and use a single scene stepper for input, simulation and camera; browser-only rendering and deterministic frame ordering prevent hydration and update bugs.
 - Store per-frame state in `BunkGame`, not React state; the HUD refreshes independently and the Canvas only remounts on level changes.
 - Normalize and clone each CDN-hosted GLB in the shared model helper; cached assets must not be mutated or share a scene instance.
+- Use a perspective third-person chase camera whose heading lives in `BunkGame.cameraYaw` and feeds `cameraMovement`; movement then always matches what the player sees, including after a drag-to-turn.
 - Use `?level=1..5` and dev-only `window.__game` methods `snapshot`, `sim`, `goToLevel`, `teleport`, `interact`, `timing`, and `capture` for verification; set `data-scene-ready` after loaded assets have drawn.
 - Offline story progress uses validated versioned local storage; online play and cross-device progress must use Cloud rather than pretend local data is shared.

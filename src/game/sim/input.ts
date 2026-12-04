@@ -6,9 +6,14 @@ export interface GameInput {
   run: boolean;
 }
 
-export function cameraMovement(forward: number, right: number): Vec2 {
-  const x = right * 0.780869 - forward * 0.624695;
-  const z = -right * 0.624695 - forward * 0.780869;
+/** Starting camera heading (radians); the camera sits behind the player along (sin, cos) of this angle. */
+export const DEFAULT_CAMERA_YAW = 0.675;
+
+export function cameraMovement(forward: number, right: number, yaw = DEFAULT_CAMERA_YAW): Vec2 {
+  const sin = Math.sin(yaw);
+  const cos = Math.cos(yaw);
+  const x = right * cos - forward * sin;
+  const z = -right * sin - forward * cos;
   const magnitude = Math.max(1, Math.hypot(x, z));
   return { x: x / magnitude, z: z / magnitude };
 }
