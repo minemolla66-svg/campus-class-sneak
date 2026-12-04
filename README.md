@@ -1,14 +1,16 @@
-# Welcome to your Lovable project
+# Campus Class Sneak
+
+Carry out what is required in the file: build start. হ্যাঁ, প্রতি লেভেল অন্তত ১০ মিনিটের রাখো। (ক্লাস বাঙ্ক গেম — পুরো প্ল্যান আর লেভেল ১–৫ এর বিস্তারিত সংযুক্ত ফাইলে)
 
 This project was built with [Lovable](https://lovable.dev).
 
 ## Build with Lovable
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/cf4d10e6-0e71-4ef3-a9a4-f8cba0041db1).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+- **Stay in sync**: every change made in Lovable is committed straight to this repository.
+- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 
@@ -20,10 +22,3 @@ cd <repository-name>
 npm i
 npm run dev
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
