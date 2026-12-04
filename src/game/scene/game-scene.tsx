@@ -30,8 +30,8 @@ interface SceneProps {
 type ConeMesh = Mesh<BufferGeometry, MeshBasicMaterial>;
 
 /** Third-person chase camera feel. */
-const CAMERA_DISTANCE = 5.2;
-const CAMERA_HEIGHT = 2.7;
+const CAMERA_DISTANCE = 6.2;
+const CAMERA_HEIGHT = 3.6;
 const CAMERA_LOOK_HEIGHT = 1.1;
 const CAMERA_FOLLOW = 6;
 const CAMERA_AUTO_ALIGN = 1.4;
@@ -170,8 +170,9 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
       cameraTarget.current.set(player.pos.x, CAMERA_LOOK_HEIGHT, player.pos.z);
       eyeTarget.current.set(player.pos.x + Math.sin(game.cameraYaw) * CAMERA_DISTANCE, CAMERA_HEIGHT, player.pos.z + Math.cos(game.cameraYaw) * CAMERA_DISTANCE);
     }
-    aim.current.lerp(cameraTarget.current, follow);
-    eye.current.lerp(eyeTarget.current, follow);
+    const snap = ready.current ? follow : 1;
+    aim.current.lerp(cameraTarget.current, snap);
+    eye.current.lerp(eyeTarget.current, snap);
     state.camera.position.copy(eye.current);
     state.camera.lookAt(aim.current);
     if (sun.current !== null) {

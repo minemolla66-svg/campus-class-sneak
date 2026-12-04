@@ -306,4 +306,5 @@ progress::-webkit-progress-value { background: var(--game-teal); }
   .interact-label button { font-size: 12px; }
   .cricket-panel { bottom: 25px; padding: 18px; }
 }
+@media (pointer: coarse) { .joystick { display: block; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
