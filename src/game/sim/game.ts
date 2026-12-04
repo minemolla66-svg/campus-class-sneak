@@ -1,11 +1,12 @@
 import { classifyTiming, resolveDelivery, resolveShot, retryTarget } from "./cricket";
 import type { Shot } from "./cricket";
-import { angleDiff, angleTo, circleHitsRect, dist, inRect, mulberry32, segmentHitsRect } from "./geometry";
+import { angleDiff, angleTo, dist, inRect, mulberry32, segmentHitsRect } from "./geometry";
 import { cameraMovement, DEFAULT_CAMERA_YAW } from "./input";
 import type { GameInput } from "./input";
 import { getLevel } from "./levels/first-chapter";
 import { computeStars, EMPTY_SAVE, mergeStars, nextReputation } from "./progress";
 import type { RunStats, SaveData } from "./progress";
+import { stepMotion } from "./physics";
 import { alertLevel, CHASE_GIVE_UP_SECONDS, clampMeter, caughtOutcome, SITUPS_SECONDS, SITUPS_TAPS, suspicionRate } from "./suspicion";
 import type { CharId, DialogChoice, ExcuseId, GuardDef, Interactable, ItemId, LevelDef, Move, Phase, Vec2 } from "./types";
 
@@ -81,6 +82,7 @@ export class BunkGame {
   returnClock = 0;
   crouching = false;
   move: Move = "idle";
+  velocity: Vec2 = { x: 0, z: 0 };
   teacherWatching = false;
   cameraYaw = DEFAULT_CAMERA_YAW;
   teacherPenalty = 0;
@@ -115,6 +117,7 @@ export class BunkGame {
     this.inventory = new Set();
     this.clock = 0;
     this.returnClock = 0;
+    this.velocity = { x: 0, z: 0 };
     this.excuseClock = 0;
     this.paused = false;
     this.crouching = false;
@@ -231,9 +234,11 @@ export class BunkGame {
     }
     if (item.climb !== undefined) {
       this.player().pos = { ...(this.phase === "escape" ? item.climb.b : item.climb.a) };
+      this.velocity = { x: 0, z: 0 };
     }
     if (item.teleport !== undefined) {
       this.player().pos = { ...item.teleport };
+      this.velocity = { x: 0, z: 0 };
     }
     if (item.checkpoint !== undefined) {
       this.makeCheckpoint(item.checkpoint);
@@ -279,6 +284,7 @@ export class BunkGame {
 
   restoreCheckpoint(): void {
     this.player().pos = { ...this.checkpoint.pos };
+    this.velocity = { x: 0, z: 0 };
     this.flags = new Set(this.checkpoint.flags);
     this.phase = this.checkpoint.phase;
     this.mode = "play";
@@ -376,6 +382,7 @@ export class BunkGame {
     this.phase = "return";
     this.returnClock = 0;
     this.player().pos = { ...this.level.returnSpawn };
+    this.velocity = { x: 0, z: 0 };
     this.mode = "play";
     this.resetGuards();
     this.makeCheckpoint("ফেরার শুরু");
@@ -434,20 +441,24 @@ export class BunkGame {
     }
     const player = this.player();
     const movement = cameraMovement(input.forward, input.right, this.cameraYaw);
-    const moving = Math.hypot(movement.x, movement.z) > 0.05;
-    this.move = moving ? (this.crouching ? "crouch" : input.run ? "run" : "walk") : "idle";
     const speed = this.crouching ? CROUCH_SPEED : input.run ? RUN_SPEED : WALK_SPEED;
     const barriers = this.level.barriers.filter((barrier) => barrier.openFlag === undefined || !this.flags.has(barrier.openFlag));
-    const nextX = { x: Math.max(0.3, Math.min(this.level.width - 0.3, player.pos.x + movement.x * speed * dt)), z: player.pos.z };
-    if (!barriers.some((barrier) => circleHitsRect(nextX, PLAYER_RADIUS, barrier.rect))) {
-      player.pos.x = nextX.x;
-    }
-    const nextZ = { x: player.pos.x, z: Math.max(0.3, Math.min(this.level.height - 0.3, player.pos.z + movement.z * speed * dt)) };
-    if (!barriers.some((barrier) => circleHitsRect(nextZ, PLAYER_RADIUS, barrier.rect))) {
-      player.pos.z = nextZ.z;
-    }
+    const motion = stepMotion(
+      { position: player.pos, velocity: this.velocity },
+      movement,
+      speed,
+      dt,
+      PLAYER_RADIUS,
+      this.level.width,
+      this.level.height,
+      barriers.map((barrier) => barrier.rect),
+    );
+    player.pos = motion.position;
+    this.velocity = motion.velocity;
+    const moving = Math.hypot(this.velocity.x, this.velocity.z) > 0.08;
+    this.move = moving ? (this.crouching ? "crouch" : input.run ? "run" : "walk") : "idle";
     if (moving) {
-      player.yaw = Math.atan2(movement.x, movement.z);
+      player.yaw = Math.atan2(this.velocity.x, this.velocity.z);
     }
     for (const friend of this.party) {
       if (friend.id !== this.active && friend.joined && dist(friend.pos, player.pos) > 1.1) {

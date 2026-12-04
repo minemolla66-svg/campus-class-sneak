@@ -1,6 +1,6 @@
 import { r, v } from "../geometry";
 import type { LevelDef } from "../types";
-import { benches, door, hwall } from "./helpers";
+import { benches, door, hwall, vwall } from "./helpers";
 
 export const level1: LevelDef = {
   num: 1,
@@ -21,7 +21,9 @@ export const level1: LevelDef = {
     { label: "খেলার মাঠ", kind: "field", rect: r(0, 12.5, 24, 16) },
   ],
   barriers: [
-    ...hwall("cw", 4.5, 0, 24, [[12, 14]]),
+    vwall("class-wall-left", 0.1, 0, 4.5, "high"),
+    vwall("class-wall-right", 23.9, 0, 4.5, "high"),
+    ...hwall("cw", 4.5, 0, 24, [[12, 14]], "high"),
     door("classDoor", 12, 14, 4.5, "door_open"),
     ...hwall("sw", 8, 0, 24, [[12, 14]]),
     ...hwall("low", 10.5, 0, 24, [], "low", false),

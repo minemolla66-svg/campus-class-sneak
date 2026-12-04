@@ -1,109 +1,155 @@
-import { useEffect, useMemo } from "react";
-import { CanvasTexture, Color, IcosahedronGeometry, RepeatWrapping, SRGBColorSpace } from "three";
-import type { ReactElement } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { Color, CylinderGeometry, IcosahedronGeometry, InstancedMesh, MeshStandardMaterial, Object3D } from "three";
+import type { Matrix4 } from "three";
+import type { ReactElement, RefObject } from "react";
 import { mulberry32 } from "../sim/geometry";
+import { surfaceTexture } from "./textures";
+import type { ScenePalette } from "./palette";
 
-interface Cluster {
+interface TreeSpec {
   x: number;
-  y: number;
   z: number;
-  size: number;
-  shade: number;
+  seed: number;
+  height: number;
 }
 
-const LEAF_GREENS = ["#2f5d2a", "#3d7a33", "#4c8a3a", "#5f9a45"];
+interface ForestProps {
+  trees: Array<TreeSpec>;
+  palette: ScenePalette;
+}
 
-function leafTexture(): CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
-  const context = canvas.getContext("2d");
-  if (context !== null) {
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, 128, 128);
-    const random = mulberry32(7);
-    for (let i = 0; i < 900; i += 1) {
-      const light = 120 + Math.floor(random() * 135);
-      context.fillStyle = `rgb(${light},${light},${light})`;
-      context.beginPath();
-      context.ellipse(random() * 128, random() * 128, 1.5 + random() * 2.5, 1 + random() * 1.5, random() * Math.PI, 0, Math.PI * 2);
-      context.fill();
+interface ForestMatrices {
+  trunks: Array<Matrix4>;
+  branches: Array<Matrix4>;
+  leaves: Array<Matrix4>;
+  leafColors: Array<Color>;
+}
+
+function makeTransform(
+  position: [number, number, number],
+  rotation: [number, number, number],
+  scale: [number, number, number],
+): Matrix4 {
+  const object = new Object3D();
+  object.position.set(...position);
+  object.rotation.set(...rotation);
+  object.scale.set(...scale);
+  object.updateMatrix();
+  return object.matrix.clone();
+}
+
+function writeInstances(mesh: InstancedMesh | null, matrices: Array<Matrix4>, colors?: Array<Color>): void {
+  if (mesh === null) {
+    return;
+  }
+  matrices.forEach((matrix, index) => {
+    mesh.setMatrixAt(index, matrix);
+    const color = colors?.[index];
+    if (color !== undefined) {
+      mesh.setColorAt(index, color);
     }
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor !== null) {
+    mesh.instanceColor.needsUpdate = true;
   }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  texture.repeat.set(2, 2);
-  return texture;
+  mesh.computeBoundingSphere();
 }
 
-function barkTexture(): CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 128;
-  const context = canvas.getContext("2d");
-  if (context !== null) {
-    context.fillStyle = "#5a4330";
-    context.fillRect(0, 0, 64, 128);
-    const random = mulberry32(11);
-    for (let i = 0; i < 70; i += 1) {
-      context.fillStyle = random() > 0.5 ? "#3e2d20" : "#77604a";
-      context.fillRect(random() * 64, random() * 128, 1 + random() * 2, 10 + random() * 30);
+function makeForest(trees: Array<TreeSpec>, palette: ScenePalette): ForestMatrices {
+  const trunks: Array<Matrix4> = [];
+  const branches: Array<Matrix4> = [];
+  const leaves: Array<Matrix4> = [];
+  const leafColors: Array<Color> = [];
+  const greens = [palette.grass, palette.grassLight, palette.green];
+  for (const tree of trees) {
+    const random = mulberry32(tree.seed);
+    const trunkHeight = tree.height * 0.62;
+    trunks.push(makeTransform([tree.x, trunkHeight / 2, tree.z], [0, tree.seed, 0], [tree.height * 0.25, trunkHeight, tree.height * 0.25]));
+    for (const angle of [0, 2.1, 4.2]) {
+      branches.push(makeTransform(
+        [tree.x + Math.cos(angle) * tree.height * 0.09, trunkHeight * 0.85, tree.z + Math.sin(angle) * tree.height * 0.09],
+        [Math.sin(angle) * 0.7, 0, -Math.cos(angle) * 0.7],
+        [tree.height * 0.12, tree.height * 0.3, tree.height * 0.12],
+      ));
     }
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  return texture;
-}
-
-// One lumpy leaf blob shared by every tree; jittered vertices make the crown read as foliage, not a ball.
-function lumpyGeometry(): IcosahedronGeometry {
-  const geometry = new IcosahedronGeometry(1, 3);
-  const position = geometry.getAttribute("position");
-  const random = mulberry32(21);
-  for (let i = 0; i < position.count; i += 1) {
-    const scale = 0.82 + random() * 0.32;
-    position.setXYZ(i, position.getX(i) * scale, position.getY(i) * scale, position.getZ(i) * scale);
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-export function Tree({ seed, height }: { seed: number; height: number }): ReactElement {
-  const leaves = useMemo(leafTexture, []);
-  const bark = useMemo(barkTexture, []);
-  const blob = useMemo(lumpyGeometry, []);
-  useEffect(() => () => {
-    leaves.dispose();
-    bark.dispose();
-    blob.dispose();
-  }, [leaves, bark, blob]);
-  const clusters = useMemo(() => {
-    const random = mulberry32(seed);
-    const out: Array<Cluster> = [];
-    const crown = height * 0.68;
-    for (let i = 0; i < 11; i += 1) {
+    for (let index = 0; index < 8; index += 1) {
       const angle = random() * Math.PI * 2;
-      const reach = random() * height * 0.28;
-      out.push({ x: Math.cos(angle) * reach, y: crown + (random() - 0.4) * height * 0.3, z: Math.sin(angle) * reach, size: height * (0.16 + random() * 0.12), shade: Math.floor(random() * LEAF_GREENS.length) });
+      const reach = random() * tree.height * 0.28;
+      const size = tree.height * (0.16 + random() * 0.12);
+      leaves.push(makeTransform(
+        [tree.x + Math.cos(angle) * reach, trunkHeight + (0.16 + random() * 0.22) * tree.height, tree.z + Math.sin(angle) * reach],
+        [random() * 0.25, random() * Math.PI, random() * 0.25],
+        [size, size * 0.82, size],
+      ));
+      const colorIndex = Math.floor(random() * greens.length);
+      leafColors.push(new Color(greens[colorIndex] ?? palette.grass));
     }
-    return out;
-  }, [seed, height]);
-  const trunkHeight = height * 0.62;
-  return <group rotation-y={seed}>
-    <mesh position-y={trunkHeight / 2} castShadow receiveShadow>
-      <cylinderGeometry args={[height * 0.035, height * 0.06, trunkHeight, 9]} />
-      <meshStandardMaterial map={bark} roughness={1} />
-    </mesh>
-    {[0, 2.1, 4.2].map((angle) => <mesh key={angle} position={[Math.cos(angle) * height * 0.09, trunkHeight * 0.85, Math.sin(angle) * height * 0.09]} rotation={[Math.sin(angle) * 0.7, 0, -Math.cos(angle) * 0.7]} castShadow>
-      <cylinderGeometry args={[height * 0.015, height * 0.03, height * 0.3, 6]} />
-      <meshStandardMaterial map={bark} roughness={1} />
-    </mesh>)}
-    {clusters.map((cluster, index) => <mesh key={index} geometry={blob} position={[cluster.x, cluster.y, cluster.z]} scale={cluster.size} castShadow receiveShadow>
-      <meshStandardMaterial map={leaves} color={new Color(LEAF_GREENS[cluster.shade] ?? "#3d7a33")} roughness={0.95} />
-    </mesh>)}
+  }
+  return { trunks, branches, leaves, leafColors };
+}
+
+function sync(mesh: RefObject<InstancedMesh | null>, matrices: Array<Matrix4>, colors?: Array<Color>): void {
+  writeInstances(mesh.current, matrices, colors);
+}
+
+export function Forest({ trees, palette }: ForestProps): ReactElement {
+  const trunks = useRef<InstancedMesh>(null);
+  const branches = useRef<InstancedMesh>(null);
+  const leaves = useRef<InstancedMesh>(null);
+  const bark = useMemo(() => surfaceTexture(palette.wood, palette.pitch, "wood"), [palette]);
+  const leafTexture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 32;
+    const context = canvas.getContext("2d");
+    if (context !== null) {
+      context.fillStyle = "white";
+      context.fillRect(0, 0, 32, 32);
+      const random = mulberry32(7);
+      for (let index = 0; index < 150; index += 1) {
+        const shade = 120 + Math.floor(random() * 135);
+        context.fillStyle = `rgb(${shade},${shade},${shade})`;
+        context.fillRect(random() * 32, random() * 32, 1, 1);
+      }
+    }
+    return new (bark.constructor as typeof bark.constructor)(canvas);
+  }, [bark]);
+  const matrices = useMemo(() => makeForest(trees, palette), [trees, palette]);
+  const trunkGeometry = useMemo(() => new CylinderGeometry(0.055, 0.12, 1, 7), []);
+  const branchGeometry = useMemo(() => new CylinderGeometry(0.03, 0.08, 1, 6), []);
+  const leafGeometry = useMemo(() => {
+    const geometry = new IcosahedronGeometry(1, 1);
+    const position = geometry.getAttribute("position");
+    const random = mulberry32(21);
+    for (let index = 0; index < position.count; index += 1) {
+      const scale = 0.82 + random() * 0.32;
+      position.setXYZ(index, position.getX(index) * scale, position.getY(index) * scale, position.getZ(index) * scale);
+    }
+    geometry.computeVertexNormals();
+    return geometry;
+  }, []);
+  const barkMaterial = useMemo(() => new MeshStandardMaterial({ map: bark, roughness: 1 }), [bark]);
+  const leafMaterial = useMemo(() => new MeshStandardMaterial({ map: leafTexture, roughness: 0.95 }), [leafTexture]);
+
+  useLayoutEffect(() => {
+    sync(trunks, matrices.trunks);
+    sync(branches, matrices.branches);
+    sync(leaves, matrices.leaves, matrices.leafColors);
+  }, [matrices]);
+  useEffect(() => () => {
+    bark.dispose();
+    leafTexture.dispose();
+    trunkGeometry.dispose();
+    branchGeometry.dispose();
+    leafGeometry.dispose();
+    barkMaterial.dispose();
+    leafMaterial.dispose();
+  }, [bark, leafTexture, trunkGeometry, branchGeometry, leafGeometry, barkMaterial, leafMaterial]);
+
+  return <group>
+    <instancedMesh ref={trunks} args={[trunkGeometry, barkMaterial, matrices.trunks.length]} castShadow receiveShadow />
+    <instancedMesh ref={branches} args={[branchGeometry, barkMaterial, matrices.branches.length]} castShadow receiveShadow />
+    <instancedMesh ref={leaves} args={[leafGeometry, leafMaterial, matrices.leaves.length]} receiveShadow />
   </group>;
 }
