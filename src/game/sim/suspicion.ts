@@ -1,6 +1,6 @@
 import type { Move } from "./types";
 
-/** Suspicion changes from the plan's table ("সন্দেহ বাড়া-কমা"). Rates are per second while it applies; one-shots are instant. */
+// Suspicion changes from the plan's table ("সন্দেহ বাড়া-কমা"). Rates are per second while it applies; one-shots are instant.
 export const SUSPICION = {
   walk: 5,
   run: 15,
@@ -48,11 +48,11 @@ export interface Perception {
   close: boolean;
   move: Move;
   hidden: boolean;
-  /** Friend weakness and reputation multiplier. */
+  // Friend weakness and reputation multiplier.
   mult: number;
 }
 
-/** Suspicion change per second. */
+// Suspicion change per second.
 export function suspicionRate(p: Perception): number {
   if (p.seen && p.close) {
     return SUSPICION.faceToFace * p.mult;
@@ -78,7 +78,7 @@ export function clampMeter(m: number): number {
 
 export type CaughtOutcome = "situps" | "motherCall";
 
-/** 1st and 2nd catch: ear-hold situps then the last checkpoint; 3rd: mother's phone call. */
+// 1st and 2nd catch: ear-hold situps then the last checkpoint; 3rd: mother's phone call.
 export function caughtOutcome(catchCount: number): CaughtOutcome {
   return catchCount >= 3 ? "motherCall" : "situps";
 }

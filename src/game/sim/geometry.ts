@@ -22,7 +22,7 @@ export function circleHitsRect(p: Vec2, radius: number, rect: Rect): boolean {
   return Math.hypot(p.x - cx, p.z - cz) < radius;
 }
 
-/** Segment a-b against an axis-aligned rect (slab test). */
+// Segment a-b against an axis-aligned rect (slab test).
 export function segmentHitsRect(a: Vec2, b: Vec2, rect: Rect): boolean {
   let t0 = 0;
   let t1 = 1;

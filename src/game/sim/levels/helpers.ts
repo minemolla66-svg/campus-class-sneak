@@ -3,7 +3,7 @@ import type { Barrier, BarrierLook } from "../types";
 
 const T = 0.3;
 
-/** Horizontal wall along z from x0 to x1, leaving the given [a, b] gaps open. */
+// Horizontal wall along z from x0 to x1, leaving the given [a, b] gaps open.
 export function hwall(
   id: string,
   z: number,
@@ -36,7 +36,7 @@ export function door(id: string, x0: number, x1: number, z: number, openFlag: st
   return { id, rect: r(x0, z - T / 2, x1, z + T / 2), look, blocksSight: true, openFlag };
 }
 
-/** Rows of class benches: each segment [x0, x1] at every z. */
+// Rows of class benches: each segment [x0, x1] at every z.
 export function benches(id: string, zs: number[], segments: [number, number][]): Barrier[] {
   const out: Barrier[] = [];
   zs.forEach((z, i) => {

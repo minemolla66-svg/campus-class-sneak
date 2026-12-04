@@ -45,9 +45,9 @@ export interface Barrier {
   id: string;
   rect: Rect;
   look: BarrierLook;
-  /** Blocks guard sight. */
+  // Blocks guard sight.
   blocksSight: boolean;
-  /** The barrier disappears once this flag is set. */
+  // The barrier disappears once this flag is set.
   openFlag?: string;
 }
 
@@ -70,7 +70,7 @@ export interface Waypoint {
   at: Vec2;
   wait: number;
   label: string;
-  /** Guard leaves the map here (tea break, office). */
+  // Guard leaves the map here (tea break, office).
   away?: boolean;
   look?: Vec2;
 }
@@ -88,7 +88,7 @@ export interface GuardDef {
   hear: { walk: number; run: number; brk: number };
   speed: number;
   runSpeed: number;
-  /** Stationary watchers (aunty, shopkeeper, motorbike) catch by phoning home. */
+  // Stationary watchers (aunty, shopkeeper, motorbike) catch by phoning home.
   watcher?: boolean;
   sleeper?: boolean;
   sleepAt?: Vec2;
@@ -96,7 +96,7 @@ export interface GuardDef {
   detours?: Vec2[];
   phase?: Phase | "both";
   activeFlag?: string;
-  /** Hearing range for running on mud. */
+  // Hearing range for running on mud.
   mudRun?: number;
 }
 
@@ -111,7 +111,7 @@ export interface Interactable {
   requireChar?: CharId;
   requireItem?: ItemId;
   requireGuardAway?: string;
-  /** Hidden once its setFlags are all set. */
+  // Hidden once its setFlags are all set.
   once?: boolean;
   give?: ItemId;
   consumes?: ItemId;
@@ -218,7 +218,7 @@ export interface LevelDef {
   returnLabel: string;
   excuses: ExcuseId[];
   classRects: Rect[];
-  /** Flag meaning the party has left the school grounds. */
+  // Flag meaning the party has left the school grounds.
   leftSchoolFlag: string;
   dialogs: Record<string, DialogDef>;
   introDialog: string;

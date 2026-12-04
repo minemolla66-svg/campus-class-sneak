@@ -40,7 +40,7 @@ export interface SaveData {
 
 export const EMPTY_SAVE: SaveData = { unlocked: 1, stars: {}, coins: 0, rep: 50 };
 
-/** Best stars per slot are kept across replays. */
+// Best stars per slot are kept across replays.
 export function mergeStars(
   prev: [boolean, boolean, boolean] | undefined,
   next: [boolean, boolean, boolean],
@@ -51,7 +51,7 @@ export function mergeStars(
   return [prev[0] || next[0], prev[1] || next[1], prev[2] || next[2]];
 }
 
-/** Back in class on time: reputation up; each catch costs reputation. */
+// Back in class on time: reputation up; each catch costs reputation.
 export function nextReputation(rep: number, catches: number): number {
   return Math.max(0, Math.min(100, rep + 10 - catches * 5));
 }

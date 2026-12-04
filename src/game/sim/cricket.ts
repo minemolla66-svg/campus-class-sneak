@@ -11,7 +11,7 @@ export interface ShotResult {
 export const GREEN_WIDTH = 0.16;
 export const YELLOW_WIDTH = 0.14;
 
-/** p is the marker position 0..1; the green band sits in the middle. */
+// p is the marker position 0..1; the green band sits in the middle.
 export function classifyTiming(p: number, greenScale = 1): Timing {
   const d = Math.abs(p - 0.5);
   const g = (GREEN_WIDTH * greenScale) / 2;
@@ -24,7 +24,7 @@ export function classifyTiming(p: number, greenScale = 1): Timing {
   return "red";
 }
 
-/** The plan's timing table (same in every match). Motu hits harder but runs slowly. */
+// The plan's timing table (same in every match). Motu hits harder but runs slowly.
 export function resolveShot(shot: Shot, timing: Timing, rng: () => number, batter: Batter = "rafi"): ShotResult {
   const motu = batter === "motu";
   if (timing === "green") {
@@ -68,7 +68,7 @@ export type Line = "off" | "middle" | "leg";
 export type Length = "full" | "good" | "short";
 export type BowlerStyle = "fast" | "spin";
 
-/** Opponent batting against our bowler. */
+// Opponent batting against our bowler.
 export function resolveDelivery(
   o: { style: BowlerStyle; line: Line; length: Length; timing: Timing; lastOver: boolean },
   rng: () => number,
@@ -107,7 +107,7 @@ export function resolveDelivery(
   return roll < 0.7 ? { runs: 4, out: false, text: "চার মেরে দিল!" } : { runs: 6, out: false, text: "ছক্কা হজম!" };
 }
 
-/** Each retry after a loss starts a little easier. */
+// Each retry after a loss starts a little easier.
 export function retryTarget(target: number, retries: number): number {
   return Math.max(6, target - retries * 2);
 }
