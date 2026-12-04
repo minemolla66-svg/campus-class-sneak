@@ -1,0 +1,595 @@
+import { classifyTiming, resolveDelivery, resolveShot, retryTarget } from "./cricket";
+import type { Shot } from "./cricket";
+import { angleDiff, angleTo, circleHitsRect, dist, inRect, mulberry32, segmentHitsRect } from "./geometry";
+import { cameraMovement } from "./input";
+import type { GameInput } from "./input";
+import { getLevel } from "./levels/first-chapter";
+import { computeStars, EMPTY_SAVE, mergeStars, nextReputation } from "./progress";
+import type { RunStats, SaveData } from "./progress";
+import { alertLevel, CHASE_GIVE_UP_SECONDS, clampMeter, caughtOutcome, SITUPS_SECONDS, SITUPS_TAPS, suspicionRate } from "./suspicion";
+import type { CharId, DialogChoice, ExcuseId, GuardDef, Interactable, ItemId, LevelDef, Move, Phase, Vec2 } from "./types";
+
+export const WALK_SPEED = 2.5;
+export const RUN_SPEED = 4.6;
+export const CROUCH_SPEED = 1.25;
+export const PLAYER_RADIUS = 0.2;
+
+export type GameMode = "planning" | "play" | "dialog" | "excuse" | "acting" | "match" | "punishment" | "call" | "complete" | "failed";
+
+export interface Person {
+  id: CharId;
+  pos: Vec2;
+  yaw: number;
+  joined: boolean;
+}
+
+export interface GuardState {
+  def: GuardDef;
+  pos: Vec2;
+  yaw: number;
+  waypoint: number;
+  wait: number;
+  meter: number;
+  lost: number;
+  distracted: number;
+  away: boolean;
+}
+
+export interface CricketState {
+  runs: number;
+  wickets: number;
+  ball: number;
+  marker: number;
+  clock: number;
+  cooldown: number;
+  retries: number;
+  result: string;
+  finished: boolean;
+  won: boolean;
+  batter: "rafi" | "motu";
+  bowling: boolean;
+  defendRuns: number;
+  defendBalls: number;
+  event: string;
+}
+
+interface Checkpoint {
+  pos: Vec2;
+  flags: Array<string>;
+  phase: Phase;
+  label: string;
+}
+
+export interface Objective {
+  text: string;
+  target: Vec2 | null;
+  index: number;
+  total: number;
+}
+
+export class BunkGame {
+  level: LevelDef = getLevel(1);
+  mode: GameMode = "planning";
+  paused = false;
+  phase: Phase = "escape";
+  party: Array<Person> = [];
+  active: CharId = "rafi";
+  guards: Array<GuardState> = [];
+  flags = new Set<string>();
+  inventory = new Set<ItemId>();
+  clock = 0;
+  returnClock = 0;
+  crouching = false;
+  move: Move = "idle";
+  teacherWatching = false;
+  teacherPenalty = 0;
+  excuseClock = 0;
+  dialogId = "";
+  selectedExcuse: ExcuseId = "bathroom";
+  pendingInteraction: Interactable | null = null;
+  taps = 0;
+  punishmentClock = 0;
+  message = "";
+  messageTime = 0;
+  checkpoint: Checkpoint = { pos: { x: 5, z: 1.3 }, flags: [], phase: "escape", label: "ক্লাসরুম" };
+  stats: RunStats = { reachedMatch: false, wonMatch: false, maxMeter: 0, escapeSeconds: 0, sleeperWoke: false, catches: 0, routeRoof: false };
+  save: SaveData = { ...EMPTY_SAVE, stars: {} };
+  cricket: CricketState = this.freshMatch(0);
+  rng: () => number = mulberry32(42);
+
+  constructor() {
+    this.loadLevel(1);
+  }
+
+  freshMatch(retries: number): CricketState {
+    return { runs: 0, wickets: 0, ball: 0, marker: 0, clock: 0, cooldown: 0, retries, result: "১২ রান দরকার, ৬ বল বাকি", finished: false, won: false, batter: "rafi", bowling: false, defendRuns: 0, defendBalls: 0, event: "" };
+  }
+
+  loadLevel(num: number): void {
+    this.level = getLevel(num);
+    this.mode = "planning";
+    this.phase = "escape";
+    this.active = "rafi";
+    this.flags = new Set();
+    this.inventory = new Set();
+    this.clock = 0;
+    this.returnClock = 0;
+    this.excuseClock = 0;
+    this.paused = false;
+    this.crouching = false;
+    this.teacherPenalty = 0;
+    this.message = "";
+    this.messageTime = 0;
+    this.stats = { reachedMatch: false, wonMatch: false, maxMeter: 0, escapeSeconds: 0, sleeperWoke: false, catches: 0, routeRoof: false };
+    this.party = this.level.team.map((id) => ({ id, pos: { ...(this.level.spawns[id] ?? { x: 5, z: 1.3 }) }, yaw: Math.PI, joined: id === "rafi" || id === "fatik" || this.level.num === 5 }));
+    this.selectedExcuse = this.level.excuses[0] ?? "bathroom";
+    this.cricket = this.freshMatch(0);
+    this.resetGuards();
+    this.makeCheckpoint("ক্লাসরুম");
+  }
+
+  resetGuards(): void {
+    this.guards = this.level.guards.map((def) => {
+      const route = this.phase === "return" ? (def.returnRoute ?? def.route) : def.route;
+      const first = route[0];
+      const pos = { ...(first?.at ?? { x: 0, z: 0 }) };
+      return { def, pos, yaw: angleTo(pos, first?.look ?? { x: pos.x, z: pos.z + 1 }), waypoint: 0, wait: first?.wait ?? 0, meter: 0, lost: 0, distracted: 0, away: first?.away ?? false };
+    });
+  }
+
+  player(): Person {
+    return this.party.find((person) => person.id === this.active) ?? { id: "rafi", pos: { x: 5, z: 1.3 }, yaw: 0, joined: true };
+  }
+
+  begin(): void {
+    this.dialogId = this.level.introDialog;
+    this.mode = "dialog";
+  }
+
+  notice(text: string): void {
+    this.message = text;
+    this.messageTime = 4;
+  }
+
+  objective(): Objective {
+    const steps = this.phase === "escape" ? this.level.escapeSteps : this.level.returnSteps;
+    const index = steps.findIndex((step) => !step.flags.every((flag) => this.flags.has(flag)));
+    const step = steps[index];
+    return { text: step?.text ?? "মাঠে ম্যাচ শুরু করো", target: step?.target ?? null, index: Math.max(0, index), total: steps.length };
+  }
+
+  available(item: Interactable): boolean {
+    return (item.phase === undefined || item.phase === this.phase)
+      && (item.startMatch !== true || this.flags.has(this.level.leftSchoolFlag))
+      && (item.once !== true || !(item.setFlags ?? []).every((flag) => this.flags.has(flag)))
+      && (item.requireFlags ?? []).every((flag) => this.flags.has(flag))
+      && !(item.blockFlags ?? []).some((flag) => this.flags.has(flag))
+      && (item.requireItem === undefined || this.inventory.has(item.requireItem));
+  }
+
+  nearest(): Interactable | null {
+    return this.level.interactables.filter((item) => this.available(item) && dist(item.at, this.player().pos) <= (item.radius ?? 1.2)).toSorted((a, b) => dist(a.at, this.player().pos) - dist(b.at, this.player().pos))[0] ?? null;
+  }
+
+  interact(): void {
+    if (this.mode !== "play" || this.paused) {
+      return;
+    }
+    const item = this.nearest();
+    if (item === null) {
+      this.notice("আরও কাছে যাও");
+      return;
+    }
+    if (item.excuseDoor !== undefined) {
+      this.pendingInteraction = item;
+      this.mode = "excuse";
+      return;
+    }
+    this.applyInteraction(item);
+  }
+
+  chooseExcuse(excuse: ExcuseId): void {
+    this.selectedExcuse = excuse;
+    if (excuse === "stomach") {
+      this.taps = 0;
+      this.mode = "acting";
+      return;
+    }
+    this.finishExcuse();
+  }
+
+  finishExcuse(): void {
+    this.mode = "play";
+    if (this.pendingInteraction !== null) {
+      this.applyInteraction(this.pendingInteraction);
+      this.pendingInteraction = null;
+      this.excuseClock = this.clock;
+    }
+  }
+
+  applyInteraction(item: Interactable): void {
+    if (item.cost !== undefined && this.save.coins < item.cost) {
+      this.notice("কয়েন কম — ভিড়ের রাস্তা দিয়ে যাও");
+      return;
+    }
+    this.save.coins -= item.cost ?? 0;
+    for (const flag of item.setFlags ?? []) {
+      this.flags.add(flag);
+    }
+    if (item.give !== undefined) {
+      this.inventory.add(item.give);
+    }
+    if (item.consumes !== undefined) {
+      this.inventory.delete(item.consumes);
+    }
+    if (item.joinChar !== undefined) {
+      const friend = this.party.find((person) => person.id === item.joinChar);
+      if (friend !== undefined) {
+        friend.joined = true;
+      }
+    }
+    if (item.climb !== undefined) {
+      this.player().pos = { ...(this.phase === "escape" ? item.climb.b : item.climb.a) };
+    }
+    if (item.teleport !== undefined) {
+      this.player().pos = { ...item.teleport };
+    }
+    if (item.checkpoint !== undefined) {
+      this.makeCheckpoint(item.checkpoint);
+      this.notice(`চেকপয়েন্ট: ${item.checkpoint}`);
+    }
+    this.stats.routeRoof = this.flags.has("route_roof");
+    if (item.startMatch === true) {
+      this.startMatch();
+      return;
+    }
+    if (item.seat === true) {
+      this.complete();
+      return;
+    }
+    if (item.dialog !== undefined) {
+      this.dialogId = item.dialog;
+      this.mode = "dialog";
+    }
+  }
+
+  chooseDialog(choice: DialogChoice | null): void {
+    const definition = this.level.dialogs[this.dialogId];
+    for (const flag of choice?.setFlags ?? []) {
+      this.flags.add(flag);
+    }
+    if (choice?.restoreCheckpoint === true) {
+      this.restoreCheckpoint();
+    }
+    if (choice?.toast !== undefined) {
+      this.notice(choice.toast);
+    }
+    const next = choice?.next ?? definition?.next;
+    if (next === undefined) {
+      this.mode = "play";
+    } else {
+      this.dialogId = next;
+    }
+  }
+
+  makeCheckpoint(label: string): void {
+    this.checkpoint = { pos: { ...this.player().pos }, flags: [...this.flags], phase: this.phase, label };
+  }
+
+  restoreCheckpoint(): void {
+    this.player().pos = { ...this.checkpoint.pos };
+    this.flags = new Set(this.checkpoint.flags);
+    this.phase = this.checkpoint.phase;
+    this.mode = "play";
+    this.resetGuards();
+    this.notice("চেকপয়েন্ট থেকে আবার!");
+  }
+
+  capture(): void {
+    this.stats.catches += 1;
+    this.taps = 0;
+    this.punishmentClock = 0;
+    this.mode = caughtOutcome(this.stats.catches) === "motherCall" ? "call" : "punishment";
+  }
+
+  tapPunishment(): void {
+    this.taps += 1;
+    if (this.mode === "acting" && this.taps >= 8) {
+      this.finishExcuse();
+    }
+    if (this.mode === "punishment" && this.taps >= SITUPS_TAPS) {
+      this.restoreCheckpoint();
+    }
+  }
+
+  useItem(item: "stone" | "chocolate"): void {
+    if (!this.inventory.has(item) || this.mode !== "play") {
+      return;
+    }
+    const guard = this.guards.toSorted((a, b) => dist(a.pos, this.player().pos) - dist(b.pos, this.player().pos))[0];
+    if (guard === undefined || (item === "chocolate" && dist(guard.pos, this.player().pos) > 2)) {
+      this.notice("চকলেট দিতে আরও কাছে যাও");
+      return;
+    }
+    this.inventory.delete(item);
+    guard.meter = clampMeter(guard.meter - (item === "stone" ? 20 : 25));
+    guard.distracted = item === "stone" ? 12 : 30;
+    guard.yaw += Math.PI;
+    this.notice(item === "stone" ? "ঢিলের শব্দে পাহারাদার অন্যদিকে!" : "চকলেট পেয়ে খাতা ভুলে গেলেন!");
+  }
+
+  startMatch(): void {
+    this.stats.reachedMatch = true;
+    this.stats.escapeSeconds = this.clock;
+    this.cricket = this.freshMatch(this.cricket.retries);
+    this.cricket.result = `${retryTarget(this.level.match.target, this.cricket.retries)} রান দরকার, ${this.level.match.balls} বল বাকি`;
+    this.mode = "match";
+  }
+
+  playShot(shot: Shot): void {
+    const match = this.cricket;
+    if (this.mode !== "match" || match.finished || match.cooldown > 0 || match.event !== "") {
+      return;
+    }
+    const timing = classifyTiming(match.marker, this.level.match.wet === true ? 0.8 : 1);
+    const result = match.bowling
+      ? resolveDelivery({ style: this.active === "nira" ? "spin" : "fast", line: "middle", length: "good", timing, lastOver: true }, this.rng)
+      : resolveShot(shot, timing, this.rng, match.batter);
+    match.result = result.text;
+    match.cooldown = 1.6;
+    match.clock = 0;
+    if (match.bowling) {
+      match.defendRuns += result.runs;
+      match.defendBalls += 1;
+      if (match.defendBalls >= (this.level.match.bowlingDefend?.balls ?? 4)) {
+        match.finished = true;
+        match.won = match.defendRuns <= (this.level.match.bowlingDefend?.maxRuns ?? 5);
+      }
+      return;
+    }
+    match.runs += result.runs;
+    match.wickets += Number(result.out);
+    match.ball += 1;
+    if (match.runs >= retryTarget(this.level.match.target, match.retries)) {
+      if (this.level.match.bowlingDefend === undefined) {
+        match.finished = true;
+        match.won = true;
+      } else {
+        match.bowling = true;
+        match.result = "এবার শেষ চার বল বোলিং — ৬ রানের নিচে আটকাও!";
+      }
+    } else if (match.ball >= this.level.match.balls || match.wickets >= this.level.match.wickets) {
+      match.finished = true;
+    }
+    if (!match.finished && match.ball === this.level.match.fatherCallBall) {
+      match.event = "বাবার ফোন!";
+    }
+    if (!match.finished && match.ball === this.level.match.sirComingBall) {
+      match.event = "স্যার আসছেন! সবাই ঝোপে!";
+    }
+  }
+
+  returnToClass(): void {
+    this.stats.wonMatch = this.cricket.won;
+    this.flags.add("match_won");
+    this.phase = "return";
+    this.returnClock = 0;
+    this.player().pos = { ...this.level.returnSpawn };
+    this.mode = "play";
+    this.resetGuards();
+    this.makeCheckpoint("ফেরার শুরু");
+    this.notice("ঘণ্টার আগে নিজের বেঞ্চে ফিরো!");
+  }
+
+  complete(): void {
+    if (this.phase !== "return" || this.mode === "complete") {
+      return;
+    }
+    const stars = computeStars(this.level.starRule, this.stats);
+    const previous = this.save.stars[String(this.level.num)];
+    this.save.stars[String(this.level.num)] = mergeStars(previous, stars);
+    if (previous === undefined) {
+      this.save.coins += this.level.coins;
+    }
+    this.save.unlocked = Math.max(this.save.unlocked, Math.min(5, this.level.num + 1));
+    this.save.rep = nextReputation(this.save.rep, this.stats.catches);
+    this.mode = "complete";
+  }
+
+  step(input: GameInput, dt: number): void {
+    if (this.paused) {
+      return;
+    }
+    this.messageTime = Math.max(0, this.messageTime - dt);
+    if (this.mode === "punishment") {
+      this.punishmentClock += dt;
+      if (this.punishmentClock > SITUPS_SECONDS) {
+        this.taps = 0;
+        this.punishmentClock = 0;
+        this.notice("আবার চেষ্টা — ১০ সেকেন্ডে ২০ বার!");
+      }
+      return;
+    }
+    if (this.mode === "match") {
+      this.clock += dt;
+      this.cricket.cooldown = Math.max(0, this.cricket.cooldown - dt);
+      if (!this.cricket.finished && this.cricket.event === "" && this.cricket.cooldown === 0) {
+        this.cricket.clock += dt;
+        const speed = this.level.match.slowFirst === true && this.cricket.ball === 0 ? 0.4 : 0.6;
+        this.cricket.marker = (1 - Math.cos(this.cricket.clock * speed * Math.PI * 2)) / 2;
+      }
+      return;
+    }
+    if (this.mode !== "play") {
+      return;
+    }
+    this.clock += dt;
+    if (this.phase === "return") {
+      this.returnClock += dt;
+      if (this.returnClock >= this.level.returnTime) {
+        this.mode = "failed";
+        return;
+      }
+    }
+    const player = this.player();
+    const movement = cameraMovement(input.forward, input.right);
+    const moving = Math.hypot(movement.x, movement.z) > 0.05;
+    this.move = moving ? (this.crouching ? "crouch" : input.run ? "run" : "walk") : "idle";
+    const speed = this.crouching ? CROUCH_SPEED : input.run ? RUN_SPEED : WALK_SPEED;
+    const barriers = this.level.barriers.filter((barrier) => barrier.openFlag === undefined || !this.flags.has(barrier.openFlag));
+    const nextX = { x: Math.max(0.3, Math.min(this.level.width - 0.3, player.pos.x + movement.x * speed * dt)), z: player.pos.z };
+    if (!barriers.some((barrier) => circleHitsRect(nextX, PLAYER_RADIUS, barrier.rect))) {
+      player.pos.x = nextX.x;
+    }
+    const nextZ = { x: player.pos.x, z: Math.max(0.3, Math.min(this.level.height - 0.3, player.pos.z + movement.z * speed * dt)) };
+    if (!barriers.some((barrier) => circleHitsRect(nextZ, PLAYER_RADIUS, barrier.rect))) {
+      player.pos.z = nextZ.z;
+    }
+    if (moving) {
+      player.yaw = Math.atan2(movement.x, movement.z);
+    }
+    for (const friend of this.party) {
+      if (friend.id !== this.active && friend.joined && dist(friend.pos, player.pos) > 1.1) {
+        const blend = 1 - Math.exp(-2 * dt);
+        friend.pos.x += (player.pos.x - friend.pos.x) * blend;
+        friend.pos.z += (player.pos.z - friend.pos.z) * blend;
+        friend.yaw = angleTo(friend.pos, player.pos);
+      }
+    }
+    const inClass = this.level.classRects.some((rect) => inRect(player.pos, rect));
+    this.teacherWatching = this.clock % 10 > 7;
+    if (this.phase === "escape" && inClass && this.teacherWatching && moving) {
+      this.teacherPenalty += 15 * dt;
+      this.stats.maxMeter = Math.max(this.stats.maxMeter, this.teacherPenalty);
+      if (this.teacherPenalty >= 100) {
+        this.capture();
+        return;
+      }
+    } else {
+      this.teacherPenalty = Math.max(0, this.teacherPenalty - 5 * dt);
+    }
+    if (this.flags.has("door_open") && this.clock - this.excuseClock > 120 && !this.flags.has(this.level.leftSchoolFlag)) {
+      this.flags.add("sir_search");
+    }
+    const hidden = this.crouching && this.level.hides.some((spot) => inRect(player.pos, spot.rect));
+    for (const guard of this.guards) {
+      if (guard.def.activeFlag !== undefined && !this.flags.has(guard.def.activeFlag)) {
+        continue;
+      }
+      if (guard.def.phase !== undefined && guard.def.phase !== "both" && guard.def.phase !== this.phase) {
+        continue;
+      }
+      this.stepGuard(guard, hidden, dt);
+      if (this.mode !== "play") {
+        return;
+      }
+    }
+    for (const trigger of this.level.triggers) {
+      if ((trigger.phase === undefined || trigger.phase === this.phase)
+        && inRect(player.pos, trigger.rect)
+        && (trigger.requireFlags ?? []).every((flag) => this.flags.has(flag))
+        && !trigger.setFlags.every((flag) => this.flags.has(flag))) {
+        for (const flag of trigger.setFlags) {
+          this.flags.add(flag);
+        }
+        if (trigger.checkpoint !== undefined) {
+          this.makeCheckpoint(trigger.checkpoint);
+        }
+        if (trigger.dialog !== undefined) {
+          this.dialogId = trigger.dialog;
+          this.mode = "dialog";
+        }
+      }
+    }
+  }
+
+  stepGuard(guard: GuardState, hidden: boolean, dt: number): void {
+    const player = this.player();
+    const definition = guard.def;
+    if (guard.distracted > 0) {
+      guard.distracted -= dt;
+      guard.meter = Math.max(0, guard.meter - 5 * dt);
+      return;
+    }
+    if (definition.sleeper === true && !this.stats.sleeperWoke) {
+      if (dist(guard.pos, player.pos) < 2 && this.move === "run") {
+        guard.meter = clampMeter(guard.meter + 20 * dt);
+      }
+      if (guard.meter >= 100) {
+        this.stats.sleeperWoke = true;
+        this.notice("হাশেম ভাই জেগে গেলেন!");
+      } else {
+        return;
+      }
+    }
+    const distance = dist(guard.pos, player.pos);
+    const sightRange = definition.view + (this.move === "run" ? 2 : 0);
+    const blocked = this.level.barriers.some((barrier) => barrier.blocksSight && (barrier.openFlag === undefined || !this.flags.has(barrier.openFlag)) && segmentHitsRect(guard.pos, player.pos, barrier.rect));
+    const seen = !hidden && !guard.away && distance < sightRange && Math.abs(angleDiff(angleTo(guard.pos, player.pos), guard.yaw)) < definition.fov * Math.PI / 360 && !blocked;
+    const heard = !guard.away && !hidden && this.move !== "idle" && this.move !== "crouch" && distance < (this.move === "run" ? definition.hear.run : definition.hear.walk) && !blocked;
+    guard.meter = clampMeter(guard.meter + suspicionRate({ seen, heard, close: distance < 2, hidden, move: this.move, mult: this.active === "tunu" ? 1.2 : 1 }) * dt);
+    this.stats.maxMeter = Math.max(this.stats.maxMeter, guard.meter);
+    if (definition.boss === true && guard.meter >= 100) {
+      this.mode = "failed";
+      this.notice("জব্বার স্যার পুরোপুরি টের পেয়েছেন!");
+      return;
+    }
+    const chasing = alertLevel(guard.meter) === "red";
+    if (chasing && !seen) {
+      guard.lost += dt;
+      if (guard.lost >= CHASE_GIVE_UP_SECONDS) {
+        guard.meter = 20;
+        guard.lost = 0;
+        this.notice("দৃষ্টির বাইরে! পাহারাদার ফিরে গেলেন");
+      }
+    } else {
+      guard.lost = 0;
+    }
+    if (guard.meter >= 100 && distance < 0.65) {
+      this.capture();
+      return;
+    }
+    if (chasing && definition.watcher !== true) {
+      const factor = Math.min(1, definition.runSpeed * dt / Math.max(0.01, distance));
+      guard.pos.x += (player.pos.x - guard.pos.x) * factor;
+      guard.pos.z += (player.pos.z - guard.pos.z) * factor;
+      guard.yaw = angleTo(guard.pos, player.pos);
+      return;
+    }
+    if (definition.watcher === true && guard.meter >= 100) {
+      this.capture();
+      return;
+    }
+    const route = this.phase === "return" ? (definition.returnRoute ?? definition.route) : definition.route;
+    const point = route[guard.waypoint];
+    if (point === undefined) {
+      return;
+    }
+    if (guard.wait > 0) {
+      guard.wait -= dt;
+      if (point.look !== undefined) {
+        guard.yaw = angleTo(guard.pos, point.look);
+      }
+      if (guard.wait <= 0) {
+        guard.waypoint = (guard.waypoint + 1) % route.length;
+      }
+      return;
+    }
+    const target = route[guard.waypoint];
+    if (target === undefined) {
+      return;
+    }
+    const gap = dist(guard.pos, target.at);
+    guard.yaw = angleTo(guard.pos, target.at);
+    const fraction = Math.min(1, definition.speed * dt / Math.max(0.01, gap));
+    guard.pos.x += (target.at.x - guard.pos.x) * fraction;
+    guard.pos.z += (target.at.z - guard.pos.z) * fraction;
+    if (gap < 0.1) {
+      guard.wait = target.wait;
+      guard.away = target.away ?? false;
+      if (guard.wait === 0) {
+        guard.waypoint = (guard.waypoint + 1) % route.length;
+      }
+    }
+  }
+}
