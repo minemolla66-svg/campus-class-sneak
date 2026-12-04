@@ -13,6 +13,11 @@ The browser flow uses dev teleport and fixed timing to verify interactions and r
 ## Later releases in plan v3
 
 The attached plan schedules levels 6–20 and online multiplayer as subsequent chapter releases. They are not presented as playable in this first preview.
+## New feedback (open)
+
+- [ ] Make the classroom bag visible, collectible and clear in purpose.
+- [ ] Make each displayed level duration reflect meaningful gameplay, without idle waiting or filler.
+
 ## Current request (open)
 
 - [ ] Replace generic character stand-ins with animated human models; add a visible opening classroom door and framed windows.

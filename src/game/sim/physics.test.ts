@@ -15,7 +15,7 @@ describe("phone-friendly character movement", () => {
   });
 
   it("slides along a wall instead of sticking or passing through it", () => {
-    const wall = { x0: 1.5, z0: 0, x1: 2, z1: 4 };
+    const wall = { x0: 1.5, z0: 0, x1: 2, z1: 12 };
     let state = { position: { x: 1, z: 2 }, velocity: { x: 0, z: 0 } };
     for (let frame = 0; frame < 40; frame += 1) {
       state = stepMotion(state, { x: 1, z: 1 }, 2, 0.05, 0.2, 24, 16, [wall]);

@@ -251,7 +251,7 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
         );
       })}
       {game.level.barriers.map((barrier) => barrier.look === "door"
-        ? <Door key={barrier.id} barrier={barrier} palette={palette} hingeRef={(node) => { if (node !== null) { barrierRefs.current.set(barrier.id, node); } else { barrierRefs.current.delete(barrier.id); } }} />
+        ? <Door key={barrier.id} barrier={barrier} palette={palette} hingeRef={(node) => { if (node === null) { barrierRefs.current.delete(barrier.id); } else { barrierRefs.current.set(barrier.id, node); } }} />
         : <group key={barrier.id} ref={(node) => { if (node !== null) { barrierRefs.current.set(barrier.id, node); } }}><Wall barrier={barrier} palette={palette} /></group>)}
       <ClassroomStructure palette={palette} />
       <mesh position={[12, 0.8, 0.08]}>
@@ -361,11 +361,13 @@ function ClassroomStructure({ palette }: { palette: ScenePalette }): ReactElemen
   const wallBoxes = useMemo(() => {
     const boxes: Array<ClassroomBox> = [];
     for (const x of [0.1, 23.9]) {
-      boxes.push({ position: [x, 0.35, 2.25], size: [0.18, 0.7, 4.5] });
-      boxes.push({ position: [x, 1.9, 2.25], size: [0.18, 0.6, 4.5] });
-      boxes.push({ position: [x, 1.225, 0.3], size: [0.18, 0.85, 0.6] });
-      boxes.push({ position: [x, 1.225, 2.25], size: [0.18, 0.85, 0.95] });
-      boxes.push({ position: [x, 1.225, 4.2], size: [0.18, 0.85, 0.6] });
+      boxes.push(
+        { position: [x, 0.35, 2.25], size: [0.18, 0.7, 4.5] },
+        { position: [x, 1.9, 2.25], size: [0.18, 0.6, 4.5] },
+        { position: [x, 1.225, 0.3], size: [0.18, 0.85, 0.6] },
+        { position: [x, 1.225, 2.25], size: [0.18, 0.85, 0.95] },
+        { position: [x, 1.225, 4.2], size: [0.18, 0.85, 0.6] },
+      );
     }
     return boxes;
   }, []);
@@ -373,9 +375,11 @@ function ClassroomStructure({ palette }: { palette: ScenePalette }): ReactElemen
     const boxes: Array<ClassroomBox> = [];
     for (const side of [{ x: 0.1, outward: -1 }, { x: 23.9, outward: 1 }]) {
       for (const z of [1.15, 3.35]) {
-        boxes.push({ position: [side.x, 1.225, z - 0.52], size: [0.2, 0.85, 0.06] });
-        boxes.push({ position: [side.x, 1.225, z + 0.52], size: [0.2, 0.85, 0.06] });
-        boxes.push({ position: [side.x, 1.225, z], size: [0.2, 0.06, 1.04] });
+        boxes.push(
+          { position: [side.x, 1.225, z - 0.52], size: [0.2, 0.85, 0.06] },
+          { position: [side.x, 1.225, z + 0.52], size: [0.2, 0.85, 0.06] },
+          { position: [side.x, 1.225, z], size: [0.2, 0.06, 1.04] },
+        );
       }
     }
     return boxes;
