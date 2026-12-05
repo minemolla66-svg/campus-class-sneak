@@ -4,6 +4,7 @@ export interface GameInput {
   forward: number;
   right: number;
   run: boolean;
+  brake?: boolean;
 }
 
 /** Starting camera heading (radians); the camera sits behind the player along (sin, cos) of this angle. */
@@ -23,6 +24,7 @@ export function keyboardInput(keys: ReadonlySet<string>): GameInput {
     forward: Number(keys.has("KeyW") || keys.has("ArrowUp")) - Number(keys.has("KeyS") || keys.has("ArrowDown")),
     right: Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft")),
     run: keys.has("ShiftLeft") || keys.has("ShiftRight"),
+    brake: keys.has("Space"),
   };
 }
 /** Touch joystick feel. */
@@ -35,8 +37,8 @@ export function stickInput(dx: number, dy: number): GameInput {
   const length = Math.hypot(dx, dy);
   const raw = Math.min(1, length / STICK_RADIUS);
   if (raw < STICK_DEADZONE || length === 0) {
-    return { forward: 0, right: 0, run: false };
+    return { forward: 0, right: 0, run: false, brake: false };
   }
   const strength = (raw - STICK_DEADZONE) / (1 - STICK_DEADZONE);
-  return { forward: -dy / length * strength, right: dx / length * strength, run: raw >= STICK_RUN };
+  return { forward: -dy / length * strength, right: dx / length * strength, run: raw >= STICK_RUN, brake: false };
 }

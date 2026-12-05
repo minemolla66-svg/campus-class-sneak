@@ -1,0 +1,230 @@
+import { useFrame } from "@react-three/fiber";
+import { useRef } from "react";
+import type { ReactElement } from "react";
+import type { Group } from "three";
+
+import { AnimatedPerson } from "./person";
+import { Model } from "./model";
+import type { CityBuildingPlacement } from "../sim/levels/city-prototype";
+import { CITY_BUILDINGS } from "../sim/levels/city-prototype";
+import type { QualityTier } from "./quality";
+import type { ScenePalette } from "./palette";
+import { SceneLabel } from "./label";
+
+const TRAFFIC = [
+  { axis: "x", speed: 3.2, lane: 17.1, offset: 0, direction: 1, color: "#3d8d9f" },
+  { axis: "x", speed: 2.6, lane: 18.9, offset: 15, direction: -1, color: "#c75d50" },
+  { axis: "z", speed: 2.1, lane: 20.8, offset: 9, direction: 1, color: "#d3a64b" },
+  { axis: "z", speed: 2.4, lane: 23.2, offset: 26, direction: -1, color: "#718186" },
+];
+
+const PEDESTRIANS = [
+  { color: "#b65a4a", lane: 14.4, offset: 2, direction: 1 },
+  { color: "#466f86", lane: 21.6, offset: 18, direction: -1 },
+  { color: "#687b55", lane: 14.4, offset: 30, direction: 1 },
+];
+
+interface CityEnvironmentProps {
+  palette: ScenePalette;
+  quality: QualityTier;
+}
+
+export function CityEnvironment({ palette, quality }: CityEnvironmentProps): ReactElement {
+  const cars = useRef<Array<Group | null>>([]);
+  const pedestrians = useRef<Array<Group | null>>([]);
+  const pedestrianCount = quality === "low" ? 1 : quality === "medium" ? 2 : 3;
+  const trafficCount = quality === "low" ? 2 : quality === "medium" ? 3 : TRAFFIC.length;
+
+  useFrame(({ clock }) => {
+    const time = clock.elapsedTime;
+    TRAFFIC.slice(0, trafficCount).forEach((car, index) => {
+      const group = cars.current[index];
+      if (group !== null && group !== undefined) {
+        const distance = (time * car.speed + car.offset) % (car.axis === "x" ? 52 : 44) - 4;
+        group.position.set(car.axis === "x" ? distance : car.lane, 0, car.axis === "x" ? car.lane : distance);
+        group.rotation.y = car.axis === "x"
+          ? car.direction === 1 ? Math.PI / 2 : -Math.PI / 2
+          : car.direction === 1 ? 0 : Math.PI;
+      }
+    });
+    PEDESTRIANS.slice(0, pedestrianCount).forEach((pedestrian, index) => {
+      const group = pedestrians.current[index];
+      if (group !== null && group !== undefined) {
+        const distance = (time * 0.72 + pedestrian.offset) % 40;
+        group.position.set(pedestrian.direction === 1 ? distance + 2 : 42 - distance, 0, pedestrian.lane);
+        group.rotation.y = pedestrian.direction === 1 ? Math.PI / 2 : -Math.PI / 2;
+      }
+    });
+  });
+
+  return <group>
+    <CityRoads palette={palette} />
+    {CITY_BUILDINGS.map((building) => <CityBuilding key={building.id} building={building} />)}
+    {TRAFFIC.slice(0, trafficCount).map((car, index) => <group key={`traffic-${index}`} ref={(node) => { cars.current[index] = node; }}>
+      <CityCar color={car.color} />
+    </group>)}
+    {PEDESTRIANS.slice(0, pedestrianCount).map((person, index) => <group key={`pedestrian-${index}`} ref={(node) => { pedestrians.current[index] = node; }}>
+      <CityPedestrian color={person.color} walking />
+    </group>)}
+  </group>;
+}
+
+function CityRoads({ palette }: { palette: ScenePalette }): ReactElement {
+  return <group>
+    {[14.5, 21.5].map((z) => <mesh key={`sidewalk-${z}`} position={[22, 0.05, z]} receiveShadow>
+      <boxGeometry args={[44, 0.1, 0.8]} />
+      <meshStandardMaterial color="#c5c6c1" roughness={0.92} />
+    </mesh>)}
+    {[18.5, 25.5].map((x) => <mesh key={`cross-sidewalk-${x}`} position={[x, 0.05, 18]} receiveShadow>
+      <boxGeometry args={[0.8, 0.1, 36]} />
+      <meshStandardMaterial color="#c5c6c1" roughness={0.92} />
+    </mesh>)}
+    {Array.from({ length: 10 }, (_, index) => <mesh key={`lane-${index}`} position={[2.5 + index * 4.3, 0.012, 18]} rotation-x={-Math.PI / 2}>
+      <planeGeometry args={[2, 0.12]} />
+      <meshBasicMaterial color="#e2d8af" />
+    </mesh>)}
+    {Array.from({ length: 8 }, (_, index) => <mesh key={`crossing-${index}`} position={[20 + index * 0.65, 0.02, 15.55]} rotation-x={-Math.PI / 2}>
+      <planeGeometry args={[0.32, 0.72]} />
+      <meshBasicMaterial color={palette.paper} />
+    </mesh>)}
+    {[-1, 1].flatMap((direction) => [5, 17, 29, 41].map((x) => <StreetLight key={`lamp-${direction}-${x}`} at={[x, direction < 0 ? 14 : 22]} />))}
+    {[{ x: 16.8, z: 16.1 }, { x: 27.1, z: 19.9 }].map((at) => <mesh key={`drain-${at.x}`} position={[at.x, 0.025, at.z]} rotation-x={-Math.PI / 2}>
+      <circleGeometry args={[0.42, 12]} />
+      <meshStandardMaterial color="#596064" roughness={0.9} />
+    </mesh>)}
+  </group>;
+}
+
+function StreetLight({ at }: { at: [number, number] }): ReactElement {
+  return <group position={[at[0], 0, at[1]]}>
+    <mesh position-y={1.7} castShadow><cylinderGeometry args={[0.055, 0.08, 3.4, 6]} /><meshStandardMaterial color="#465158" metalness={0.58} roughness={0.42} /></mesh>
+    <mesh position={[0.3, 3.25, 0]} castShadow><boxGeometry args={[0.68, 0.07, 0.07]} /><meshStandardMaterial color="#465158" metalness={0.58} roughness={0.42} /></mesh>
+    <mesh position={[0.62, 3.18, 0]}><boxGeometry args={[0.22, 0.12, 0.18]} /><meshStandardMaterial color="#fff1c8" emissive="#f5d992" emissiveIntensity={0.3} roughness={0.28} /></mesh>
+  </group>;
+}
+
+function CityBuilding({ building }: { building: CityBuildingPlacement }): ReactElement {
+  const { at, width, depth, height, floors, kind, facade, label, modelUrl } = building;
+  if (modelUrl !== undefined) {
+    return <group position={[at.x, 0, at.z]} scale={[width / 6, 1, depth / 5]}>
+      <Model url={modelUrl} height={height} />
+    </group>;
+  }
+  const columns = Math.max(2, Math.floor(width / 1.5));
+  const floorHeight = height / floors;
+  return <group position={[at.x, 0, at.z]}>
+    <mesh position-y={height / 2} castShadow receiveShadow>
+      <boxGeometry args={[width, height, depth]} />
+      <meshStandardMaterial color={facade} roughness={0.84} />
+    </mesh>
+    {Array.from({ length: floors }, (_, floor) => <mesh key={`floor-band-${floor}`} position={[0, floor * floorHeight, depth / 2 + 0.025]}>
+      <boxGeometry args={[width + 0.08, 0.1, 0.08]} />
+      <meshStandardMaterial color="#b4b8b5" roughness={0.78} />
+    </mesh>)}
+    {Array.from({ length: floors }, (_floorIndex, floor) => Array.from({ length: columns }, (_columnIndex, column) => {
+      const x = (column - (columns - 1) / 2) * (width / (columns + 1));
+      const y = floor * floorHeight + floorHeight * 0.58;
+      const windowHeight = Math.min(0.7, floorHeight * 0.46);
+      return <group key={`window-${floor}-${column}`} position={[x, y, depth / 2 + 0.035]}>
+        <mesh><boxGeometry args={[0.68, windowHeight + 0.14, 0.08]} /><meshStandardMaterial color="#59686c" metalness={0.22} roughness={0.48} /></mesh>
+        <mesh position-z={0.045}><boxGeometry args={[0.54, windowHeight, 0.025]} /><meshStandardMaterial color="#94b7c1" metalness={0.25} roughness={0.24} /></mesh>
+        <mesh position-x={0.02} position-z={0.06}><boxGeometry args={[0.025, windowHeight, 0.02]} /><meshStandardMaterial color="#66777a" metalness={0.28} roughness={0.4} /></mesh>
+      </group>;
+    }))}
+    <mesh position-y={height + 0.08} castShadow>
+      <boxGeometry args={[width + 0.2, 0.16, depth + 0.2]} />
+      <meshStandardMaterial color="#aeb6b8" roughness={0.8} />
+    </mesh>
+    {kind !== "apartment" && kind !== "school" && <group position={[0, 0, depth / 2 + 0.06]}>
+      <mesh position={[width * 0.25, 0.98, 0]} castShadow><boxGeometry args={[0.72, 1.92, 0.14]} /><meshStandardMaterial color="#705443" roughness={0.7} /></mesh>
+      <mesh position={[width * 0.25 + 0.2, 0.98, 0.09]}><sphereGeometry args={[0.035, 6, 6]} /><meshStandardMaterial color="#d1b26c" metalness={0.62} roughness={0.32} /></mesh>
+    </group>}
+    {kind === "apartment" && Array.from({ length: Math.max(0, floors - 1) }, (_balconyIndex, index) => {
+      const floor = index + 1;
+      const y = floor * floorHeight + 0.1;
+      return <group key={`balcony-${floor}`} position={[0, y, depth / 2 + 0.42]}>
+        <mesh position-y={-0.18} castShadow><boxGeometry args={[width * 0.88, 0.14, 0.72]} /><meshStandardMaterial color="#aab1b2" roughness={0.72} /></mesh>
+        <mesh position-y={0.18}><boxGeometry args={[width * 0.86, 0.06, 0.06]} /><meshStandardMaterial color="#687579" metalness={0.42} roughness={0.42} /></mesh>
+        {[-1, 1].map((side) => <mesh key={side} position={[side * width * 0.43, 0, 0]}><boxGeometry args={[0.06, 0.46, 0.06]} /><meshStandardMaterial color="#687579" metalness={0.42} roughness={0.42} /></mesh>)}
+        {Array.from({ length: 5 }, (_, post) => <mesh key={post} position={[(post - 2) * width * 0.14, 0, 0]}><boxGeometry args={[0.035, 0.42, 0.035]} /><meshStandardMaterial color="#687579" metalness={0.42} roughness={0.42} /></mesh>)}
+      </group>;
+    })}
+    {kind === "apartment" && <mesh position={[width * 0.28, height + 0.55, -depth * 0.18]} castShadow>
+      <cylinderGeometry args={[0.48, 0.48, 0.9, 10]} />
+      <meshStandardMaterial color="#a6b0b0" roughness={0.78} />
+    </mesh>}
+    {kind === "shop" && <mesh position={[0, 2.55, depth / 2 + 0.04]}>
+      <boxGeometry args={[width * 0.82, 0.48, 0.08]} />
+      <meshStandardMaterial color="#4d8190" roughness={0.5} />
+    </mesh>}
+    {kind === "school" && <mesh position={[0, height + 0.42, depth / 2]}>
+      <boxGeometry args={[width * 0.72, 0.45, 0.12]} />
+      <meshStandardMaterial color="#406876" roughness={0.5} />
+    </mesh>}
+    {label !== undefined && <SceneLabel text={label} background="#406876" foreground="#ffffff" y={height + 0.52} />}
+  </group>;
+}
+
+function CityCar({ color }: { color: string }): ReactElement {
+  return <group>
+    <mesh position-y={0.48} castShadow>
+      <boxGeometry args={[1.15, 0.54, 2.2]} />
+      <meshStandardMaterial color={color} metalness={0.22} roughness={0.42} />
+    </mesh>
+    <mesh position={[0, 0.84, -0.12]} castShadow>
+      <boxGeometry args={[0.9, 0.42, 1.1]} />
+      <meshStandardMaterial color="#a9c5cd" metalness={0.1} roughness={0.3} />
+    </mesh>
+    {[-1, 1].map((side) => <group key={`lights-${side}`}>
+      <mesh position={[side * 0.42, 0.48, 1.105]}><boxGeometry args={[0.16, 0.12, 0.035]} /><meshStandardMaterial color="#f4e7bf" emissive="#d4b86a" emissiveIntensity={0.18} /></mesh>
+      <mesh position={[side * 0.42, 0.48, -1.105]}><boxGeometry args={[0.16, 0.12, 0.035]} /><meshStandardMaterial color="#9a413d" emissive="#6d201e" emissiveIntensity={0.12} /></mesh>
+    </group>)}
+    {[-1, 1].flatMap((side) => [-0.68, 0.68].map((z) => <mesh key={`${side}-${z}`} position={[side * 0.58, 0.29, z]} rotation-z={Math.PI / 2}>
+      <cylinderGeometry args={[0.22, 0.22, 0.12, 8]} />
+      <meshStandardMaterial color="#292e32" roughness={0.9} />
+    </mesh>))}
+  </group>;
+}
+
+export function CityPedestrian({ color, modelUrl, walking = false }: { color: string; modelUrl?: string; walking?: boolean }): ReactElement {
+  if (modelUrl !== undefined) {
+    return <AnimatedPerson url={modelUrl} height={1.55} getPose={() => "walk"} />;
+  }
+  return <ProceduralCityPedestrian color={color} walking={walking} />;
+}
+
+function ProceduralCityPedestrian({ color, walking }: { color: string; walking: boolean }): ReactElement {
+  const leftArm = useRef<Group>(null);
+  const rightArm = useRef<Group>(null);
+  const leftLeg = useRef<Group>(null);
+  const rightLeg = useRef<Group>(null);
+  useFrame(({ clock }) => {
+    const swing = walking ? Math.sin(clock.elapsedTime * 6.5) * 0.38 : 0;
+    if (leftArm.current !== null) {
+      leftArm.current.rotation.x = swing;
+    }
+    if (rightArm.current !== null) {
+      rightArm.current.rotation.x = -swing;
+    }
+    if (leftLeg.current !== null) {
+      leftLeg.current.rotation.x = -swing;
+    }
+    if (rightLeg.current !== null) {
+      rightLeg.current.rotation.x = swing;
+    }
+  });
+  return <group>
+    <mesh position-y={0.88} castShadow>
+      <capsuleGeometry args={[0.22, 0.62, 4, 8]} />
+      <meshStandardMaterial color={color} roughness={0.82} />
+    </mesh>
+    <mesh position-y={1.43} castShadow>
+      <sphereGeometry args={[0.2, 8, 8]} />
+      <meshStandardMaterial color="#c99b7c" roughness={0.92} />
+    </mesh>
+    <group ref={leftArm} position={[-0.3, 1.08, 0]}><mesh position-y={-0.22} castShadow><capsuleGeometry args={[0.075, 0.42, 4, 6]} /><meshStandardMaterial color={color} roughness={0.82} /></mesh></group>
+    <group ref={rightArm} position={[0.3, 1.08, 0]}><mesh position-y={-0.22} castShadow><capsuleGeometry args={[0.075, 0.42, 4, 6]} /><meshStandardMaterial color={color} roughness={0.82} /></mesh></group>
+    <group ref={leftLeg} position={[-0.12, 0.48, 0]}><mesh position-y={-0.23} castShadow><capsuleGeometry args={[0.08, 0.38, 4, 6]} /><meshStandardMaterial color="#33383c" roughness={0.9} /></mesh></group>
+    <group ref={rightLeg} position={[0.12, 0.48, 0]}><mesh position-y={-0.23} castShadow><capsuleGeometry args={[0.08, 0.38, 4, 6]} /><meshStandardMaterial color="#33383c" roughness={0.9} /></mesh></group>
+  </group>;
+}

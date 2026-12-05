@@ -4,6 +4,7 @@ import { ArrowRight, Bell, BookOpen, Check, CircleHelp, Coins, Eye, EyeOff, Foot
 import { Button } from "@/components/ui/button";
 import type { BunkGame } from "../sim/game";
 import { FIRST_LEVELS } from "../sim/levels/first-chapter";
+import { CITY_PROTOTYPE } from "../sim/levels/city-prototype";
 import { ALERT_LABEL, alertLevel, SITUPS_SECONDS, SITUPS_TAPS } from "../sim/suspicion";
 import { computeStars } from "../sim/progress";
 import type { GameInput } from "../sim/input";
@@ -71,22 +72,23 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
     </header>
     <div className="game-hud">
       <section className="mission-hud">
-        <div className="mission-top"><span>অধ্যায় ১ · লেভেল {bangla(game.level.num)}</span><span>{game.phase === "return" ? <Bell size={12} /> : <BookOpen size={12} />} {game.phase === "return" ? timeLabel(Math.max(0, game.level.returnTime - game.returnClock)) : `ধাপ ${bangla(game.objective().index + 1)}/${bangla(game.objective().total)}`}</span></div>
+        <div className="mission-top"><span>{game.level.num === CITY_PROTOTYPE.num ? "মোবাইল সিটি স্যান্ডবক্স" : `অধ্যায় ১ · লেভেল ${bangla(game.level.num)}`}</span><span>{game.level.num === CITY_PROTOTYPE.num ? "ফ্রি রোম" : <>{game.phase === "return" ? <Bell size={12} /> : <BookOpen size={12} />} {game.phase === "return" ? timeLabel(Math.max(0, game.level.returnTime - game.returnClock)) : `ধাপ ${bangla(game.objective().index + 1)}/${bangla(game.objective().total)}`}</>}</span></div>
         <h2>{game.level.title}</h2>
-        <p>{game.mode === "planning" ? game.level.subtitle : objective.text}</p>
-        <div className="mission-step">{Array.from({ length: objective.total }, (_, index) => <span key={index} className={index < objective.index ? "done" : ""} />)}</div>
+        <p>{game.level.num === CITY_PROTOTYPE.num && actionsVisible ? "রাস্তা, পথচারী ও ক্রিকেট পার্ক ঘুরে দেখো" : game.mode === "planning" ? game.level.subtitle : objective.text}</p>
+        {game.level.num !== CITY_PROTOTYPE.num && <div className="mission-step">{Array.from({ length: objective.total }, (_, index) => <span key={index} className={index < objective.index ? "done" : ""} />)}</div>}
       </section>
       <MiniMap game={game} />
-      {actionsVisible && game.level.num === 1 && game.player().pos.z < 4.5 && game.phase === "escape" && <div className={`teacher-status ${game.teacherWatching || game.teacherWarning ? "watching" : ""}`}>{game.teacherWatching ? "স্যার তাকাচ্ছেন — থামো!" : game.teacherWarning ? "স্যার ফিরছেন — বেঞ্চে বসো!" : "স্যার বোর্ডে লিখছেন"}</div>}
+      {actionsVisible && game.level.num === 1 && game.player().pos.z < 4.5 && game.phase === "escape" && <div className={`teacher-status ${game.teacherWatching || game.teacherWarning ? "watching" : ""}`}>{game.teacherWatching ? "স্যার তাকাচ্ছেন — থামো!" : game.teacherWarning ? "স্যার ঘুরছেন! দ্রুত বেঞ্চে বসো!" : "স্যার বোর্ডে লিখছেন"}</div>}
 
       {actionsVisible && <>
         {nearest !== null && <div className="interact-label"><Button onClick={() => { game.interact(); }}><Hand />{nearest.label}</Button></div>}
         <div className="game-toolbar">
-          <div className={`suspicion-hud alert-${alert}`}><div className="label"><span><Eye size={12} /> সন্দেহ মিটার</span><strong>{ALERT_LABEL[alert]} · {bangla(Math.round(meter))}%</strong></div><div className="suspicion-track"><progress max={100} value={meter} aria-label="সন্দেহ মিটার" /></div></div>
+          {game.level.num !== CITY_PROTOTYPE.num && <div className={`suspicion-hud alert-${alert}`}><div className="label"><span><Eye size={12} /> সন্দেহ মিটার</span><strong>{ALERT_LABEL[alert]} · {bangla(Math.round(meter))}%</strong></div><div className="suspicion-track"><progress max={100} value={meter} aria-label="সন্দেহ মিটার" /></div></div>}
           <Joystick touch={touch} />
           <div className="party-toolbar">{game.party.map((person) => <Button key={person.id} variant="secondary" className={game.active === person.id ? "active" : ""} disabled={!person.joined} title={NAMES[person.id]} aria-label={`${NAMES[person.id]} বেছে নাও`} onClick={() => { game.active = person.id; }}>{AVATARS[person.id]}</Button>)}</div>
           <div className="action-toolbar">
-            {game.flags.has("bike_mounted") && <Button variant="secondary" title={game.vehicle === "bike" ? "সাইকেল থেকে নামো" : "সাইকেলে ওঠো"} aria-label={game.vehicle === "bike" ? "সাইকেল থেকে নামো" : "সাইকেলে ওঠো"} onClick={() => { game.vehicle = game.vehicle === "bike" ? "none" : "bike"; if (game.vehicle === "none") { game.cameraMode = "chase"; } }}><Footprints /></Button>}
+            {game.flags.has("bike_mounted") && <Button variant="secondary" title={game.vehicle === "bike" ? "সাইকেল থেকে নামো" : "সাইকেলে ওঠো"} aria-label={game.vehicle === "bike" ? "সাইকেল থেকে নামো" : "সাইকেলে ওঠো"} onClick={() => { game.vehicle = game.vehicle === "bike" ? "none" : "bike"; if (game.vehicle === "none") { game.cameraMode = "chase"; game.vehicleSpeed = 0; } }}><Footprints /></Button>}
+            {game.vehicle === "bike" && <Button variant={touch.current.brake === true ? "default" : "secondary"} title="ব্রেক" aria-label="ব্রেক" onPointerDown={(event) => { event.preventDefault(); touch.current.brake = true; }} onPointerUp={() => { touch.current.brake = false; }} onPointerLeave={() => { touch.current.brake = false; }} onPointerCancel={() => { touch.current.brake = false; }}>ব্রেক</Button>}
             {game.vehicle === "bike" && <Button variant={game.cameraMode === "bonnet" ? "default" : "secondary"} title="সামনের ক্যামেরা" aria-label="সামনের ক্যামেরা" aria-pressed={game.cameraMode === "bonnet"} onClick={() => { game.cameraMode = game.cameraMode === "bonnet" ? "chase" : "bonnet"; }}>V</Button>}
             {game.inventory.has("stone") && <Button variant="secondary" title="ঢিল ছোড়ো" aria-label="ঢিল ছোড়ো" onClick={() => { game.useItem("stone"); }}>🪨</Button>}
             {game.inventory.has("chocolate") && <Button variant="secondary" title="চকলেট দাও" aria-label="চকলেট দাও" onClick={() => { game.useItem("chocolate"); }}>🍬</Button>}
@@ -96,12 +98,12 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
         </div>
       </>}
 
-      {game.mode === "planning" && <section className="story-panel" role="dialog" aria-label="ম্যাচের পরিকল্পনা">
-        <div className="story-eyebrow"><Trophy size={15} /> মহল্লা কাপ · প্রথম পালানো</div>
-        <h2>মাঠে ম্যাচ আছে।<br />ক্লাসে মন নেই!</h2>
-        <p>{game.level.num === 1 ? "স্যার অঙ্ক করাচ্ছেন। বাইরে পিচ্চিরা অপেক্ষায়। ফটিক বলছে, আজই সময়…" : game.level.twist}</p>
-        <div className="planning-team">{game.level.team.map((id) => <div className="planning-person" key={id}><span>{AVATARS[id]}</span>{NAMES[id]}</div>)}</div>
-        <div className="dialog-actions"><Button onClick={() => { game.begin(); }}>পালানোর পরিকল্পনা <ArrowRight /></Button><Button variant="ghost" onClick={() => { setHelpOpen(true); }}>কন্ট্রোল <CircleHelp /></Button></div>
+      {game.mode === "planning" && <section className="story-panel" role="dialog" aria-label={game.level.num === CITY_PROTOTYPE.num ? "শহর অন্বেষণ" : "ম্যাচের পরিকল্পনা"}>
+        <div className="story-eyebrow"><Trophy size={15} /> {game.level.num === CITY_PROTOTYPE.num ? "Compact Mobile City · Sandbox" : "মহল্লা কাপ · প্রথম পালানো"}</div>
+        <h2>{game.level.num === CITY_PROTOTYPE.num ? "শহর ঘুরে দেখো" : <>মাঠে ম্যাচ আছে।<br />ক্লাসে মন নেই!</>}</h2>
+        <p>{game.level.num === CITY_PROTOTYPE.num ? "মোবাইল-ফার্স্ট ছোট শহরে ট্রাফিক, পথচারী, স্কুল, দোকান আর ক্রিকেট পার্ক ঘুরে দেখো।" : game.level.num === 1 ? "স্যার অঙ্ক করাচ্ছেন। বাইরে পিচ্চিরা অপেক্ষায়। ফটিক বলছে, আজই সময়…" : game.level.twist}</p>
+        {game.level.num !== CITY_PROTOTYPE.num && <div className="planning-team">{game.level.team.map((id) => <div className="planning-person" key={id}><span>{AVATARS[id]}</span>{NAMES[id]}</div>)}</div>}
+        <div className="dialog-actions"><Button onClick={() => { game.begin(); }}>{game.level.num === CITY_PROTOTYPE.num ? "শহরে ঢোকো" : "পালানোর পরিকল্পনা"} <ArrowRight /></Button><Button variant="ghost" onClick={() => { setHelpOpen(true); }}>কন্ট্রোল <CircleHelp /></Button></div>
       </section>}
 
       {game.mode === "dialog" && <section className="story-panel" role="dialog" aria-label="বন্ধুর কথা">
@@ -125,11 +127,12 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
 
       {game.mode === "complete" && <section className="story-panel" role="dialog" aria-label="লেভেল সম্পন্ন"><div className="story-eyebrow"><Check size={15} /> ঘণ্টার আগেই ফিরে এসেছ!</div><h2>স্যার কিছুই টের পাননি।</h2><div className="star-rewards">{stars.map((earned, index) => <Star key={index} fill={earned ? "currentColor" : "none"} />)}</div><p>+{bangla(game.level.coins)} কয়েন · আনলক: {game.level.unlock}{game.level.num === 4 ? "\nজব্বার স্যার ব্যাজ কুড়িয়ে বললেন: খেলা শুরু।" : ""}</p><div className="dialog-actions">{game.level.num < 5 && <Button onClick={() => { game.loadLevel(game.level.num + 1); }}>পরের লেভেল <ArrowRight /></Button>}<Button variant="outline" onClick={() => { game.loadLevel(game.level.num); }}>আবার খেলো <RotateCcw /></Button></div></section>}
       {game.mode === "failed" && <section className="story-panel" role="dialog" aria-label="সময় শেষ"><div className="story-eyebrow"><Bell size={15} /> ঘণ্টা পড়ে গেছে</div><h2>বেঞ্চটা খালি কেন?</h2><p>স্যার নাম ডাকছেন। এবার আরও দ্রুত ফেরার রাস্তা খুঁজতে হবে।</p><div className="dialog-actions"><Button onClick={() => { game.loadLevel(game.level.num); }}>আবার চেষ্টা <RotateCcw /></Button></div></section>}
+      {game.caughtFlash > 0 && <div className="caught-flash" role="alert">ধরা পড়েছ!</div>}
       {game.messageTime > 0 && (game.mode === "play" || game.mode === "punishment" || game.mode === "match") && <div className="game-toast" role="status">{game.message}</div>}
 
       {game.paused && !levelsOpen && !helpOpen && <div className="level-overlay"><section className="level-panel" role="dialog" aria-label="বিরতি"><header><h2>একটু বিরতি</h2><Button variant="ghost" size="icon" aria-label="খেলা চালাও" onClick={() => { game.paused = false; }}><X /></Button></header><div className="dialog-actions"><Button onClick={() => { game.paused = false; }}>খেলা চালাও <Play /></Button><Button variant="outline" onClick={() => { game.loadLevel(game.level.num); }}>লেভেল আবার শুরু <RotateCcw /></Button></div></section></div>}
-      {levelsOpen && <div className="level-overlay"><section className="level-panel" role="dialog" aria-label="লেভেল তালিকা"><header><h2>প্রথম পালানো</h2><Button variant="ghost" size="icon" aria-label="লেভেল তালিকা বন্ধ" onClick={() => { game.paused = false; setLevelsOpen(false); }}><X /></Button></header><div className="level-list">{FIRST_LEVELS.map((level) => <Button key={level.num} variant="outline" disabled={level.num > game.save.unlocked} onClick={() => { game.loadLevel(level.num); setLevelsOpen(false); }}><span className="level-number">{bangla(level.num)}</span><span className="level-info">{level.title}<small>{level.subtitle}</small></span>{level.num > game.save.unlocked ? <Lock /> : <span className="level-stars">{(game.save.stars[String(level.num)] ?? [false, false, false]).map((earned, index) => <Star key={index} fill={earned ? "currentColor" : "none"} />)}</span>}</Button>)}</div></section></div>}
-      {helpOpen && <div className="level-overlay"><section className="level-panel" role="dialog" aria-label="কন্ট্রোল"><header><h2>কন্ট্রোল</h2><Button variant="ghost" size="icon" aria-label="কন্ট্রোল বন্ধ" onClick={() => { setHelpOpen(false); }}><X /></Button></header><p>হাঁটা: W A S D / তীরচিহ্ন / জয়স্টিক</p><p>দৌড়: Shift / জয়স্টিক পুরো টানো</p><p>লুকানো: C / চোখের বোতাম</p><p>দরজা, দেয়াল, জিনিস: E / হাতের বোতাম</p><p>সাইকেল: F / সাইকেলের বোতাম · সামনের ক্যামেরা: V</p><p>ক্রিকেট: ১ সিঙ্গেল · ২ চার · ৩ ছক্কা</p><p>বিরতি: Escape</p></section></div>}
+      {levelsOpen && <div className="level-overlay"><section className="level-panel" role="dialog" aria-label="লেভেল তালিকা"><header><h2>প্রথম পালানো</h2><Button variant="ghost" size="icon" aria-label="লেভেল তালিকা বন্ধ" onClick={() => { game.paused = false; setLevelsOpen(false); }}><X /></Button></header><div className="level-list">{FIRST_LEVELS.map((level) => <Button key={level.num} variant="outline" disabled={level.num > game.save.unlocked} onClick={() => { game.loadLevel(level.num); setLevelsOpen(false); }}><span className="level-number">{bangla(level.num)}</span><span className="level-info">{level.title}<small>{level.subtitle}</small></span>{level.num > game.save.unlocked ? <Lock /> : <span className="level-stars">{(game.save.stars[String(level.num)] ?? [false, false, false]).map((earned, index) => <Star key={index} fill={earned ? "currentColor" : "none"} />)}</span>}</Button>)}</div><h3>স্যান্ডবক্স</h3><div className="level-list"><Button variant="outline" onClick={() => { game.loadLevel(CITY_PROTOTYPE.num); setLevelsOpen(false); }}><span className="level-number">🏙️</span><span className="level-info">{CITY_PROTOTYPE.title}<small>{CITY_PROTOTYPE.subtitle}</small></span></Button></div></section></div>}
+      {helpOpen && <div className="level-overlay"><section className="level-panel" role="dialog" aria-label="কন্ট্রোল"><header><h2>কন্ট্রোল</h2><Button variant="ghost" size="icon" aria-label="কন্ট্রোল বন্ধ" onClick={() => { setHelpOpen(false); }}><X /></Button></header><p>হাঁটা: W A S D / তীরচিহ্ন / জয়স্টিক</p><p>দৌড়: Shift / জয়স্টিক পুরো টানো</p><p>লুকানো: C / চোখের বোতাম</p><p>দরজা, দেয়াল, জিনিস: E / হাতের বোতাম</p>      <p>সাইকেল: F / সাইকেলের বোতাম · ব্রেক: Space / ব্রেক বোতাম · সামনের ক্যামেরা: V</p><p>ক্রিকেট: ১ সিঙ্গেল · ২ চার · ৩ ছক্কা</p><p>বিরতি: Escape</p></section></div>}
     </div>
   </>;
 }

@@ -1,15 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { BunkGame } from "./game";
 import { FIRST_LEVELS } from "./levels/first-chapter";
+import { CITY_BUILDINGS, CITY_PROTOTYPE } from "./levels/city-prototype";
 
 describe("playable story", () => {
   it("starts Rafi seated and gives each level a distinct map footprint", () => {
     const game = new BunkGame();
     const mapFootprints = new Set(FIRST_LEVELS.map((level) => `${level.width}x${level.height}:${level.zones.map((zone) => zone.kind).join(",")}`));
     expect(game.seated).toBe(true);
+    expect(game.player().pos).toEqual({ x: 5, z: 3.1 });
+    expect(game.teacherPenalty).toBe(0);
     expect(mapFootprints.size).toBe(FIRST_LEVELS.length);
     expect(FIRST_LEVELS[2]?.guards.some((guard) => guard.kind === "cctv")).toBe(true);
     expect(FIRST_LEVELS[4]?.width).toBeGreaterThan(FIRST_LEVELS[0]?.width ?? 0);
+  });
+  it("keeps the compact city sandbox separate from campaign progression", () => {
+    const game = new BunkGame();
+    game.loadLevel(CITY_PROTOTYPE.num);
+    expect(FIRST_LEVELS).toHaveLength(5);
+    expect(game.level.title).toBe(CITY_PROTOTYPE.title);
+    expect(CITY_BUILDINGS.filter((building) => building.kind === "home")).toHaveLength(4);
+    expect(game.level.zones.some((zone) => zone.kind === "field")).toBe(true);
+    expect(game.guards).toHaveLength(0);
+    expect(game.level.interactables).toHaveLength(0);
   });
   it("requires a key to unlock the level four main gate", () => {
     const game = new BunkGame();
@@ -24,7 +37,7 @@ describe("playable story", () => {
   it("only lets Rafi leave the bench while the teacher is writing", () => {
     const game = new BunkGame();
     game.mode = "play";
-    game.clock = 8;
+    game.clock = 12.5;
     game.step({ forward: 1, right: 0, run: false }, 0.05);
     expect(game.mode).toBe("punishment");
   });
@@ -32,10 +45,10 @@ describe("playable story", () => {
     const game = new BunkGame();
     game.mode = "play";
     game.seated = false;
-    game.clock = 5;
+    game.clock = 11;
     game.step({ forward: 0, right: 0, run: false }, 0.05);
     expect(game.teacherWarning).toBe(true);
-    game.clock = 6.99;
+    game.clock = 11.99;
     game.step({ forward: 0, right: 0, run: false }, 0.05);
     expect(game.mode).toBe("punishment");
   });
@@ -43,8 +56,8 @@ describe("playable story", () => {
     const game = new BunkGame();
     game.mode = "play";
     game.seated = false;
-    game.player().pos = { x: 5, z: 1.3 };
-    game.clock = 6.8;
+    game.player().pos = { x: 5, z: 3.1 };
+    game.clock = 11.8;
     game.interact();
     game.step({ forward: 0, right: 0, run: false }, 0.3);
     expect(game.seated).toBe(true);
@@ -65,19 +78,31 @@ describe("playable story", () => {
     game.player().pos = { x: 22, z: 11.8 };
     game.interact();
     expect(game.vehicle).toBe("bike");
+    game.player().pos = { x: 30, z: 17 };
     const walker = new BunkGame();
     walker.loadLevel(5);
     walker.mode = "play";
-    walker.player().pos = { x: 22, z: 11.8 };
+    walker.player().pos = { x: 30, z: 17 };
     walker.cameraYaw = Math.PI;
     game.cameraYaw = Math.PI;
     const startingZ = game.player().pos.z;
     const walkingZ = walker.player().pos.z;
-    game.step({ forward: 1, right: 0, run: false }, 0.1);
-    walker.step({ forward: 1, right: 0, run: false }, 0.1);
+    game.step({ forward: 1, right: 0, run: false }, 0.8);
+    walker.step({ forward: 1, right: 0, run: false }, 0.8);
     expect(game.player().pos.z - startingZ).toBeGreaterThan(walker.player().pos.z - walkingZ);
     game.cameraMode = "bonnet";
     expect(game.cameraMode).toBe("bonnet");
+  });
+  it("accelerates and brakes the bicycle using mobile-compatible input", () => {
+    const game = new BunkGame();
+    game.loadLevel(5);
+    game.mode = "play";
+    game.vehicle = "bike";
+    game.step({ forward: 1, right: 0, run: false }, 0.5);
+    const speedAfterThrottle = game.vehicleSpeed;
+    game.step({ forward: 0, right: 0, run: false, brake: true }, 0.1);
+    expect(speedAfterThrottle).toBeGreaterThan(0);
+    expect(game.vehicleSpeed).toBeLessThan(speedAfterThrottle);
   });
   it("tells the player to take the bag first at a locked door", () => {
     const game = new BunkGame();
@@ -122,7 +147,7 @@ describe("playable story", () => {
     expect(game.mode).toBe("punishment");
     game.tapPunishment();
     expect(game.mode).toBe("play");
-    expect(game.player().pos).toEqual({ x: 5, z: 1.3 });
+    expect(game.player().pos).toEqual({ x: 5, z: 3.1 });
   });
   it("wins the six-ball twelve-run match with two perfect sixes", () => {
     const game = new BunkGame();

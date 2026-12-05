@@ -29,7 +29,7 @@ describe("camera-relative inputs", () => {
 
 describe("touch joystick", () => {
   it("ignores a small accidental thumb shift", () => {
-    expect(stickInput(3, -3)).toEqual({ forward: 0, right: 0, run: false });
+    expect(stickInput(3, -3)).toEqual({ forward: 0, right: 0, run: false, brake: false });
   });
   it("walks at half push and runs only when pushed to the edge", () => {
     const half = stickInput(0, -STICK_RADIUS / 2);

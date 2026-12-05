@@ -16,9 +16,14 @@ export const RUN_SPEED = 4.6;
 export const CROUCH_SPEED = 1.25;
 export const PLAYER_RADIUS = 0.2;
 const TEACHER_TOUCH_RADIUS = 0.75;
-const TEACHER_CYCLE_SECONDS = 10;
-const TEACHER_WRITES_SECONDS = 7;
-const TEACHER_WARNING_SECONDS = 2;
+const TEACHER_CYCLE_SECONDS = 17;
+const TEACHER_WRITES_SECONDS = 12;
+const TEACHER_WARNING_SECONDS = 1;
+const BIKE_MAX_SPEED = 7.2;
+const BIKE_ACCELERATION = 4.5;
+const BIKE_COAST_DECELERATION = 0.8;
+const BIKE_BRAKE_DECELERATION = 9;
+const BIKE_TURN_RATE = 1.4;
 
 export type GameMode = "planning" | "play" | "dialog" | "excuse" | "acting" | "match" | "punishment" | "call" | "complete" | "failed";
 
@@ -93,8 +98,10 @@ export class BunkGame {
   cameraYaw = DEFAULT_CAMERA_YAW;
   cameraZoom = 1;
   teacherPenalty = 0;
+  caughtFlash = 0;
   seated = false;
   vehicle: "none" | "bike" = "none";
+  vehicleSpeed = 0;
   cameraMode: "chase" | "bonnet" = "chase";
   teacherWasWarned = false;
   excuseClock = 0;
@@ -133,11 +140,17 @@ export class BunkGame {
     this.paused = false;
     this.crouching = false;
     this.teacherPenalty = 0;
+    this.caughtFlash = 0;
     this.teacherWatching = false;
     this.teacherWarning = false;
     this.seated = num === 1;
     this.vehicle = "none";
+    this.vehicleSpeed = 0;
     this.cameraMode = "chase";
+    this.cameraZoom = num === 6 ? 2 : 1;
+    if (num === 6) {
+      this.cameraYaw = 0;
+    }
     this.teacherWasWarned = false;
     resetGameAudio();
     this.message = "";
@@ -340,6 +353,7 @@ export class BunkGame {
   capture(): void {
     playGameSound("caught");
     this.stats.catches += 1;
+    this.caughtFlash = 1.1;
     this.taps = 0;
     this.punishmentClock = 0;
     this.mode = caughtOutcome(this.stats.catches) === "motherCall" ? "call" : "punishment";
@@ -388,6 +402,10 @@ export class BunkGame {
     const result = match.bowling
       ? resolveDelivery({ style: this.active === "nira" ? "spin" : "fast", line: "middle", length: "good", timing, lastOver: true }, this.rng)
       : resolveShot(shot, timing, this.rng, match.batter);
+    playGameSound("bat");
+    if (result.runs >= 4) {
+      playGameSound("crowd");
+    }
     match.result = result.text;
     match.cooldown = 1.6;
     match.clock = 0;
@@ -455,6 +473,7 @@ export class BunkGame {
     if (this.paused) {
       return;
     }
+    this.caughtFlash = Math.max(0, this.caughtFlash - dt);
     this.messageTime = Math.max(0, this.messageTime - dt);
     if (this.mode === "punishment") {
       this.punishmentClock += dt;
@@ -501,11 +520,31 @@ export class BunkGame {
     this.teacherWasWarned = this.teacherWarning;
     const movement = cameraMovement(input.forward, input.right, this.cameraYaw);
     const speedBase = this.crouching ? CROUCH_SPEED : input.run ? RUN_SPEED : WALK_SPEED;
-    const speed = this.vehicle === "bike" ? Math.max(speedBase, WALK_SPEED * 1.8) : speedBase;
+    let speed = speedBase;
+    let direction = movement;
+    if (this.vehicle === "bike") {
+      if (this.vehicleSpeed <= 0.05 && input.forward > 0) {
+        this.player().yaw = Math.atan2(-Math.sin(this.cameraYaw), -Math.cos(this.cameraYaw));
+      }
+      if (input.brake === true || input.forward < 0) {
+        this.vehicleSpeed = Math.max(0, this.vehicleSpeed - BIKE_BRAKE_DECELERATION * dt);
+      } else if (input.forward > 0) {
+        this.vehicleSpeed = Math.min(BIKE_MAX_SPEED, this.vehicleSpeed + input.forward * BIKE_ACCELERATION * dt);
+      } else {
+        this.vehicleSpeed = Math.max(0, this.vehicleSpeed - BIKE_COAST_DECELERATION * dt);
+      }
+      this.player().yaw -= input.right * BIKE_TURN_RATE * Math.min(1, this.vehicleSpeed / 3) * dt;
+      direction = this.vehicleSpeed > 0.05
+        ? { x: Math.sin(this.player().yaw), z: Math.cos(this.player().yaw) }
+        : { x: 0, z: 0 };
+      speed = this.vehicleSpeed;
+    } else {
+      this.vehicleSpeed = 0;
+    }
     const barriers = this.level.barriers.filter((barrier) => barrier.openFlag === undefined || !this.flags.has(barrier.openFlag));
     const motion = stepMotion(
       { position: player.pos, velocity: this.velocity },
-      movement,
+      direction,
       speed,
       dt,
       PLAYER_RADIUS,
@@ -544,13 +583,15 @@ export class BunkGame {
       }
     }
     const inClass = this.level.classRects.some((rect) => inRect(player.pos, rect));
-    if (this.level.num === 1 && this.phase === "escape") {
+    if (this.level.num === 1) {
       const teacher = this.guards.find((guard) => guard.def.id === "sir");
       if (teacher !== undefined) {
-        teacher.pos = { x: 13, z: 1.4 };
-        teacher.yaw = this.teacherWatching ? 0 : Math.PI;
+        if (this.phase === "escape") {
+          teacher.pos = { x: 13, z: 1.4 };
+          teacher.yaw = this.teacherWatching ? 0 : Math.PI;
+        }
         const touchedTeacher = dist(teacher.pos, player.pos) <= TEACHER_TOUCH_RADIUS;
-        if (touchedTeacher || (inClass && this.teacherWatching && !this.seated)) {
+        if (touchedTeacher || (this.phase === "escape" && inClass && this.teacherWatching && !this.seated)) {
           this.capture();
           return;
         }

@@ -43,7 +43,12 @@ export const level1: LevelDef = {
   noises: [],
   interactables: [
     { id: "bag", at: v(6.5, 1.2), label: "ব্যাগ গুছিয়ে নাও", give: "bag", setFlags: ["has_bag"], once: true },
-    { id: "seat_escape", at: v(5, 1.3), label: "বেঞ্চে ফিরে বসো", phase: "escape", seat: true, setFlags: ["sat_before_teacher"] },
+    { id: "seat_escape", at: v(5, 3.1), label: "বেঞ্চে ফিরে বসো", phase: "escape", seat: true, setFlags: ["sat_before_teacher"] },
+    { id: "seat_escape_middle", at: v(5, 2.2), label: "খালি বেঞ্চে বসো", phase: "escape", seat: true, setFlags: ["sat_before_teacher"] },
+    { id: "seat_escape_front", at: v(5, 1.3), label: "খালি বেঞ্চে বসো", phase: "escape", seat: true, setFlags: ["sat_before_teacher"] },
+    { id: "seat_escape_right", at: v(19, 3.1), label: "খালি বেঞ্চে বসো", phase: "escape", seat: true, setFlags: ["sat_before_teacher"] },
+    { id: "seat_escape_right_middle", at: v(19, 2.2), label: "খালি বেঞ্চে বসো", phase: "escape", seat: true, setFlags: ["sat_before_teacher"] },
+    { id: "seat_escape_right_front", at: v(19, 1.3), label: "খালি বেঞ্চে বসো", phase: "escape", seat: true, setFlags: ["sat_before_teacher"] },
     {
       id: "door",
       at: v(13, 4.05),
@@ -87,7 +92,7 @@ export const level1: LevelDef = {
       setFlags: ["match_started"],
       checkpoint: "ম্যাচের আগে",
     },
-    { id: "seat", at: v(5, 1.3), label: "নিজের সিটে বসো", phase: "return", seat: true, setFlags: ["returned_to_class"] },
+    { id: "seat", at: v(5, 3.1), label: "নিজের সিটে বসো", phase: "return", seat: true, setFlags: ["returned_to_class"] },
   ],
   triggers: [
     { id: "t_door", rect: r(10.5, 3.7, 14.5, 4.5), phase: "escape", requireFlags: ["has_bag"], setFlags: ["at_door"] },
@@ -169,7 +174,7 @@ export const level1: LevelDef = {
       ],
     },
   ],
-  spawns: { rafi: v(5, 1.3), fatik: v(9, 1.3) },
+  spawns: { rafi: v(5, 3.1), fatik: v(9, 1.3) },
   returnSpawn: v(11, 14.2),
   escapeSteps: [
     { text: "ব্যাগ গুছিয়ে নাও", flags: ["has_bag"], target: v(6.5, 1.2) },
@@ -183,7 +188,7 @@ export const level1: LevelDef = {
   returnSteps: [
     { text: "গলি দিয়ে ফিরে দেয়াল টপকাও", flags: ["r_wall"], target: v(17, 10.8) },
     { text: "সিঁড়ি দিয়ে করিডোরে ওঠো", flags: ["r_corr"], target: v(13, 7.8) },
-    { text: "ঘণ্টার আগে নিজের সিটে বসো", flags: ["returned_to_class"], target: v(5, 1.3) },
+    { text: "ঘণ্টার আগে নিজের সিটে বসো", flags: ["returned_to_class"], target: v(5, 3.1) },
   ],
   returnTime: 60,
   returnLabel: "টিফিনের ঘণ্টা",
@@ -194,7 +199,7 @@ export const level1: LevelDef = {
   dialogs: {
     d1: {
       speaker: "fatik",
-      text: "রাফি, স্যার লিখতে লিখতে ঘুমাবে। এখনই সময়।",
+      text: "রাফি, স্যার বোর্ডে লিখলে নিঃশব্দে ব্যাগ নিয়ে এগোবি। চক থামার সংকেত শুনলেই খালি বেঞ্চে বসে পড়বি।",
       choices: [
         { label: "কিন্তু আমি কখনো পালাইনি", next: "d2a" },
         { label: "স্যার দেখলে?", next: "d2b" },
