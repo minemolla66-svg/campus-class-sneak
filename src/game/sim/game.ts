@@ -8,12 +8,17 @@ import { computeStars, EMPTY_SAVE, mergeStars, nextReputation } from "./progress
 import type { RunStats, SaveData } from "./progress";
 import { stepMotion } from "./physics";
 import { alertLevel, CHASE_GIVE_UP_SECONDS, clampMeter, caughtOutcome, SITUPS_SECONDS, SITUPS_TAPS, suspicionRate } from "./suspicion";
+import { playGameSound, resetGameAudio, unlockGameAudio } from "./audio";
 import type { CharId, DialogChoice, ExcuseId, GuardDef, Interactable, ItemId, LevelDef, Move, Phase, Vec2 } from "./types";
 
 export const WALK_SPEED = 2.5;
 export const RUN_SPEED = 4.6;
 export const CROUCH_SPEED = 1.25;
 export const PLAYER_RADIUS = 0.2;
+const TEACHER_TOUCH_RADIUS = 0.75;
+const TEACHER_CYCLE_SECONDS = 10;
+const TEACHER_WRITES_SECONDS = 7;
+const TEACHER_WARNING_SECONDS = 2;
 
 export type GameMode = "planning" | "play" | "dialog" | "excuse" | "acting" | "match" | "punishment" | "call" | "complete" | "failed";
 
@@ -84,9 +89,14 @@ export class BunkGame {
   move: Move = "idle";
   velocity: Vec2 = { x: 0, z: 0 };
   teacherWatching = false;
+  teacherWarning = false;
   cameraYaw = DEFAULT_CAMERA_YAW;
   cameraZoom = 1;
   teacherPenalty = 0;
+  seated = false;
+  vehicle: "none" | "bike" = "none";
+  cameraMode: "chase" | "bonnet" = "chase";
+  teacherWasWarned = false;
   excuseClock = 0;
   dialogId = "";
   selectedExcuse: ExcuseId = "bathroom";
@@ -123,6 +133,13 @@ export class BunkGame {
     this.paused = false;
     this.crouching = false;
     this.teacherPenalty = 0;
+    this.teacherWatching = false;
+    this.teacherWarning = false;
+    this.seated = num === 1;
+    this.vehicle = "none";
+    this.cameraMode = "chase";
+    this.teacherWasWarned = false;
+    resetGameAudio();
     this.message = "";
     this.messageTime = 0;
     this.stats = { reachedMatch: false, wonMatch: false, maxMeter: 0, escapeSeconds: 0, sleeperWoke: false, catches: 0, routeRoof: false };
@@ -147,6 +164,7 @@ export class BunkGame {
   }
 
   begin(): void {
+    unlockGameAudio();
     this.dialogId = this.level.introDialog;
     this.mode = "dialog";
   }
@@ -168,8 +186,8 @@ export class BunkGame {
       && (item.startMatch !== true || this.flags.has(this.level.leftSchoolFlag))
       && (item.once !== true || !(item.setFlags ?? []).every((flag) => this.flags.has(flag)))
       && (item.requireFlags ?? []).every((flag) => this.flags.has(flag))
-      && !(item.blockFlags ?? []).some((flag) => this.flags.has(flag))
-      && (item.requireItem === undefined || this.inventory.has(item.requireItem));
+      && (item.requireItem === undefined || this.inventory.has(item.requireItem))
+      && !(item.blockFlags ?? []).some((flag) => this.flags.has(flag));
   }
 
   nearest(): Interactable | null {
@@ -184,11 +202,14 @@ export class BunkGame {
     if (item === null) {
       const locked = this.level.interactables.find((entry) => (entry.phase === undefined || entry.phase === this.phase)
         && dist(entry.at, this.player().pos) <= (entry.radius ?? 1.2)
-        && !(entry.requireFlags ?? []).every((flag) => this.flags.has(flag)));
+        && (!(entry.requireFlags ?? []).every((flag) => this.flags.has(flag))
+          || (entry.requireItem !== undefined && !this.inventory.has(entry.requireItem))));
       if (locked === undefined) {
         this.notice("আরও কাছে যাও");
       } else if ((locked.requireFlags ?? []).includes("has_bag")) {
         this.notice("আগে বেঞ্চের পাশ থেকে ব্যাগটি নাও!");
+      } else if (locked.requireItem === "key") {
+        this.notice("আগে গেটের চাবি জোগাড় করো!");
       } else {
         this.notice(`আগে: ${this.objective().text}`);
       }
@@ -236,6 +257,10 @@ export class BunkGame {
     if (item.consumes !== undefined) {
       this.inventory.delete(item.consumes);
     }
+    if (item.vehicle !== undefined) {
+      this.vehicle = item.vehicle;
+      this.notice(item.vehicle === "bike" ? "সাইকেল চালানো শুরু হলো" : "চালনার প্রস্তুতি");
+    }
     if (item.joinChar !== undefined) {
       const friend = this.party.find((person) => person.id === item.joinChar);
       if (friend !== undefined) {
@@ -260,7 +285,17 @@ export class BunkGame {
       return;
     }
     if (item.seat === true) {
-      this.complete();
+      if (this.phase === "escape") {
+        this.seated = true;
+        this.player().pos = { ...item.at };
+        this.velocity = { x: 0, z: 0 };
+        this.crouching = false;
+        this.move = "idle";
+        this.teacherPenalty = 0;
+        this.notice("বেঞ্চে বসে পড়েছ — স্যার তোমাকে দেখছেন না");
+      } else {
+        this.complete();
+      }
       return;
     }
     if (item.dialog !== undefined) {
@@ -303,6 +338,7 @@ export class BunkGame {
   }
 
   capture(): void {
+    playGameSound("caught");
     this.stats.catches += 1;
     this.taps = 0;
     this.punishmentClock = 0;
@@ -403,6 +439,7 @@ export class BunkGame {
     if (this.phase !== "return" || this.mode === "complete") {
       return;
     }
+    playGameSound("success");
     const stars = computeStars(this.level.starRule, this.stats);
     const previous = this.save.stars[String(this.level.num)];
     this.save.stars[String(this.level.num)] = mergeStars(previous, stars);
@@ -450,8 +487,21 @@ export class BunkGame {
       }
     }
     const player = this.player();
+    const teacherPhase = this.clock % TEACHER_CYCLE_SECONDS;
+    this.teacherWatching = this.level.num === 1
+      && this.phase === "escape"
+      && teacherPhase >= TEACHER_WRITES_SECONDS;
+    this.teacherWarning = this.level.num === 1
+      && this.phase === "escape"
+      && teacherPhase >= TEACHER_WRITES_SECONDS - TEACHER_WARNING_SECONDS
+      && !this.teacherWatching;
+    if (this.teacherWarning && !this.teacherWasWarned) {
+      playGameSound("warning");
+    }
+    this.teacherWasWarned = this.teacherWarning;
     const movement = cameraMovement(input.forward, input.right, this.cameraYaw);
-    const speed = this.crouching ? CROUCH_SPEED : input.run ? RUN_SPEED : WALK_SPEED;
+    const speedBase = this.crouching ? CROUCH_SPEED : input.run ? RUN_SPEED : WALK_SPEED;
+    const speed = this.vehicle === "bike" ? Math.max(speedBase, WALK_SPEED * 1.8) : speedBase;
     const barriers = this.level.barriers.filter((barrier) => barrier.openFlag === undefined || !this.flags.has(barrier.openFlag));
     const motion = stepMotion(
       { position: player.pos, velocity: this.velocity },
@@ -463,8 +513,23 @@ export class BunkGame {
       this.level.height,
       barriers.map((barrier) => barrier.rect),
     );
-    player.pos = motion.position;
-    this.velocity = motion.velocity;
+    if (this.seated && this.phase === "escape") {
+      const standingAttempt = movement.x !== 0 || movement.z !== 0 || input.run;
+      if (standingAttempt) {
+        if (this.teacherWatching) {
+          this.capture();
+          return;
+        }
+        this.seated = false;
+        this.notice("বেঞ্চ ছেড়ে ওঠা হলো");
+      } else {
+        this.velocity = { x: 0, z: 0 };
+      }
+    }
+    if (!this.seated || this.phase !== "escape") {
+      player.pos = motion.position;
+      this.velocity = motion.velocity;
+    }
     const moving = Math.hypot(this.velocity.x, this.velocity.z) > 0.08;
     this.move = moving ? (this.crouching ? "crouch" : input.run ? "run" : "walk") : "idle";
     if (moving) {
@@ -479,8 +544,18 @@ export class BunkGame {
       }
     }
     const inClass = this.level.classRects.some((rect) => inRect(player.pos, rect));
-    this.teacherWatching = this.clock % 10 > 7;
-    if (this.phase === "escape" && inClass && this.teacherWatching && moving) {
+    if (this.level.num === 1 && this.phase === "escape") {
+      const teacher = this.guards.find((guard) => guard.def.id === "sir");
+      if (teacher !== undefined) {
+        teacher.pos = { x: 13, z: 1.4 };
+        teacher.yaw = this.teacherWatching ? 0 : Math.PI;
+        const touchedTeacher = dist(teacher.pos, player.pos) <= TEACHER_TOUCH_RADIUS;
+        if (touchedTeacher || (inClass && this.teacherWatching && !this.seated)) {
+          this.capture();
+          return;
+        }
+      }
+    } else if (this.phase === "escape" && inClass && this.teacherWatching && moving) {
       this.teacherPenalty += 15 * dt;
       this.stats.maxMeter = Math.max(this.stats.maxMeter, this.teacherPenalty);
       if (this.teacherPenalty >= 100) {
@@ -495,6 +570,9 @@ export class BunkGame {
     }
     const hidden = this.crouching && this.level.hides.some((spot) => inRect(player.pos, spot.rect));
     for (const guard of this.guards) {
+      if (this.level.num === 1 && guard.def.id === "sir" && !this.flags.has("sir_search")) {
+        continue;
+      }
       if (guard.def.activeFlag !== undefined && !this.flags.has(guard.def.activeFlag)) {
         continue;
       }

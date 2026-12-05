@@ -3,6 +3,82 @@ import { BunkGame } from "./game";
 import { FIRST_LEVELS } from "./levels/first-chapter";
 
 describe("playable story", () => {
+  it("starts Rafi seated and gives each level a distinct map footprint", () => {
+    const game = new BunkGame();
+    const mapFootprints = new Set(FIRST_LEVELS.map((level) => `${level.width}x${level.height}:${level.zones.map((zone) => zone.kind).join(",")}`));
+    expect(game.seated).toBe(true);
+    expect(mapFootprints.size).toBe(FIRST_LEVELS.length);
+    expect(FIRST_LEVELS[2]?.guards.some((guard) => guard.kind === "cctv")).toBe(true);
+    expect(FIRST_LEVELS[4]?.width).toBeGreaterThan(FIRST_LEVELS[0]?.width ?? 0);
+  });
+  it("requires a key to unlock the level four main gate", () => {
+    const game = new BunkGame();
+    game.loadLevel(4);
+    game.mode = "play";
+    game.player().pos = { x: 22, z: 10.5 };
+    game.interact();
+    expect(game.message).toBe("আগে গেটের চাবি জোগাড় করো!");
+    game.inventory.add("key");
+    expect(game.nearest()?.id).toBe("main_gate_unlock");
+  });
+  it("only lets Rafi leave the bench while the teacher is writing", () => {
+    const game = new BunkGame();
+    game.mode = "play";
+    game.clock = 8;
+    game.step({ forward: 1, right: 0, run: false }, 0.05);
+    expect(game.mode).toBe("punishment");
+  });
+  it("warns before the teacher turns and catches a student who has not sat down", () => {
+    const game = new BunkGame();
+    game.mode = "play";
+    game.seated = false;
+    game.clock = 5;
+    game.step({ forward: 0, right: 0, run: false }, 0.05);
+    expect(game.teacherWarning).toBe(true);
+    game.clock = 6.99;
+    game.step({ forward: 0, right: 0, run: false }, 0.05);
+    expect(game.mode).toBe("punishment");
+  });
+  it("allows Rafi to re-seat before the teacher faces the class", () => {
+    const game = new BunkGame();
+    game.mode = "play";
+    game.seated = false;
+    game.player().pos = { x: 5, z: 1.3 };
+    game.clock = 6.8;
+    game.interact();
+    game.step({ forward: 0, right: 0, run: false }, 0.3);
+    expect(game.seated).toBe(true);
+    expect(game.mode).toBe("play");
+  });
+  it("catches Rafi immediately when he touches the classroom teacher", () => {
+    const game = new BunkGame();
+    game.mode = "play";
+    game.seated = false;
+    game.player().pos = { x: 13, z: 1.4 };
+    game.step({ forward: 0, right: 0, run: false }, 0.05);
+    expect(game.mode).toBe("punishment");
+  });
+  it("mounting the level five bike speeds movement and enables bonnet camera", () => {
+    const game = new BunkGame();
+    game.loadLevel(5);
+    game.mode = "play";
+    game.player().pos = { x: 22, z: 11.8 };
+    game.interact();
+    expect(game.vehicle).toBe("bike");
+    const walker = new BunkGame();
+    walker.loadLevel(5);
+    walker.mode = "play";
+    walker.player().pos = { x: 22, z: 11.8 };
+    walker.cameraYaw = Math.PI;
+    game.cameraYaw = Math.PI;
+    const startingZ = game.player().pos.z;
+    const walkingZ = walker.player().pos.z;
+    game.step({ forward: 1, right: 0, run: false }, 0.1);
+    walker.step({ forward: 1, right: 0, run: false }, 0.1);
+    expect(game.player().pos.z - startingZ).toBeGreaterThan(walker.player().pos.z - walkingZ);
+    game.cameraMode = "bonnet";
+    expect(game.cameraMode).toBe("bonnet");
+  });
   it("tells the player to take the bag first at a locked door", () => {
     const game = new BunkGame();
     game.mode = "play";

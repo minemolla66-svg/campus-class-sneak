@@ -43,6 +43,7 @@ export const level1: LevelDef = {
   noises: [],
   interactables: [
     { id: "bag", at: v(6.5, 1.2), label: "ব্যাগ গুছিয়ে নাও", give: "bag", setFlags: ["has_bag"], once: true },
+    { id: "seat_escape", at: v(5, 1.3), label: "বেঞ্চে ফিরে বসো", phase: "escape", seat: true, setFlags: ["sat_before_teacher"] },
     {
       id: "door",
       at: v(13, 4.05),
@@ -154,7 +155,6 @@ export const level1: LevelDef = {
       id: "sir",
       name: "ক্লাস স্যার",
       kind: "sir",
-      activeFlag: "sir_search",
       phase: "escape",
       view: 7,
       fov: 100,

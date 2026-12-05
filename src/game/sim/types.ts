@@ -75,7 +75,7 @@ export interface Waypoint {
   look?: Vec2;
 }
 
-export type GuardKind = "kashem" | "darwan" | "jabbar" | "shihab" | "aunty" | "shop" | "moto" | "sir";
+export type GuardKind = "kashem" | "darwan" | "jabbar" | "shihab" | "aunty" | "shop" | "moto" | "sir" | "cctv";
 
 export interface GuardDef {
   id: string;
@@ -124,6 +124,7 @@ export interface Interactable {
   sendChar?: { char: CharId; to: Vec2 };
   startMatch?: boolean;
   seat?: boolean;
+  vehicle?: "bike";
   noise?: { radius: number; amount: number };
   freeze?: number;
   dialog?: string;
@@ -236,7 +237,7 @@ export interface LevelDef {
 }
 
 export interface Prop {
-  kind: "tree" | "house" | "board" | "desk" | "stall" | "rickshaw" | "van" | "ladder" | "bricks" | "counter";
+  kind: "tree" | "house" | "board" | "desk" | "stall" | "rickshaw" | "van" | "ladder" | "bricks" | "counter" | "bike";
   at: Vec2;
   rot?: number;
   scale?: number;

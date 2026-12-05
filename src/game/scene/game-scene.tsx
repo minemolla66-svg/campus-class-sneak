@@ -10,10 +10,10 @@ import houseAsset from "@/assets/models/neighborhood-house.glb.asset.json";
 import type { BunkGame } from "../sim/game";
 import { keyboardInput } from "../sim/input";
 import type { GameInput } from "../sim/input";
-import { dist, rectCenter } from "../sim/geometry";
+import { dist, inRect, rectCenter } from "../sim/geometry";
 import { alertLevel } from "../sim/suspicion";
-import type { Barrier, GuardDef } from "../sim/types";
-import { Model } from "./model";
+import { updateGameAudio } from "../sim/audio";
+import type { Barrier, GuardDef, Prop } from "../sim/types";
 import { AnimatedPerson, FIELDER_MODELS, FRIEND_MODELS, GUARD_MODELS } from "./person";
 import { SceneLabel } from "./label";
 import { Forest } from "./tree";
@@ -78,6 +78,7 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
   const actors = useRef(new Map<string, Group>());
   const cones = useRef(new Map<string, ConeMesh>());
   const barrierRefs = useRef(new Map<string, Group>());
+  const bikeRef = useRef<Group>(null);
   const targetRef = useRef<Mesh>(null);
   const ballRef = useRef<Mesh>(null);
   const ready = useRef(false);
@@ -175,20 +176,45 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
     const keyboard = keyboardInput(keys.current);
     const input = { forward: Math.max(-1, Math.min(1, keyboard.forward + touch.current.forward)), right: Math.max(-1, Math.min(1, keyboard.right + touch.current.right)), run: keyboard.run || touch.current.run };
     game.step(input, dt);
+    const matchX = game.level.matchSpot.x;
+    const matchZ = game.level.matchSpot.z;
+    updateGameAudio({
+      level: game.level.num,
+      mode: game.mode,
+      phase: game.phase,
+      move: game.move,
+      meter: Math.max(game.teacherPenalty, ...game.guards.map((guard) => guard.meter)),
+      clock: game.clock,
+      teacherWriting: !game.teacherWarning && !game.teacherWatching,
+      guardsWalking: game.guards.some((guard) => guard.wait <= 0 && !guard.away),
+    });
     for (const person of game.party) {
       const group = actors.current.get(person.id);
       if (group !== undefined) {
         const bob = game.mode === "play" && game.move !== "idle" ? Math.sin(game.clock * 14) * 0.055 : 0;
-        group.position.set(person.pos.x, person.id === game.active && game.crouching ? -0.25 : bob, person.pos.z);
+        const seated = person.id === game.active && game.seated && game.phase === "escape";
+        const classmateSeated = person.id !== game.active
+          && game.level.num === 1
+          && game.phase === "escape"
+          && game.move === "idle"
+          && game.level.classRects.some((rect) => inRect(person.pos, rect));
+        group.position.set(person.pos.x, seated || classmateSeated ? -0.55 : person.id === game.active && game.crouching ? -0.25 : bob, person.pos.z);
         group.rotation.y = person.yaw;
       }
+    }
+    if (bikeRef.current !== null) {
+      bikeRef.current.visible = game.vehicle === "bike";
+      bikeRef.current.position.set(game.player().pos.x, 0, game.player().pos.z);
+      bikeRef.current.rotation.y = game.player().yaw;
     }
     for (const guard of game.guards) {
       const group = actors.current.get(guard.def.id);
       if (group !== undefined) {
         group.position.set(guard.pos.x, 0, guard.pos.z);
         group.rotation.y = guard.yaw;
-        group.visible = !guard.away && (guard.def.activeFlag === undefined || game.flags.has(guard.def.activeFlag));
+        group.visible = !guard.away
+          && (guard.def.activeFlag === undefined || game.flags.has(guard.def.activeFlag))
+          && (guard.def.phase === undefined || guard.def.phase === "both" || guard.def.phase === game.phase);
       }
       const cone = cones.current.get(guard.def.id);
       if (cone !== undefined) {
@@ -221,15 +247,15 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
       ballRef.current.visible = matchMode;
       const shotProgress = 1 - game.cricket.cooldown / 1.6;
       if (game.cricket.cooldown > 0) {
-        ballRef.current.position.set(12 + shotProgress * 7, 0.3 + Math.sin(shotProgress * Math.PI) * 3, 13.2 + shotProgress * 2);
+        ballRef.current.position.set(matchX + shotProgress * 7, 0.3 + Math.sin(shotProgress * Math.PI) * 3, matchZ - 1 + shotProgress * 2);
       } else {
-        ballRef.current.position.set(12, 0.3, 15.1 - game.cricket.marker * 1.9);
+        ballRef.current.position.set(matchX, 0.3, matchZ + 0.9 - game.cricket.marker * 1.9);
       }
     }
     const follow = ready.current ? 1 - Math.exp(-CAMERA_FOLLOW * dt) : 1;
     if (matchMode) {
-      cameraTarget.current.set(12, 0.5, 15);
-      eyeTarget.current.set(12, 2.6, 10.6);
+      cameraTarget.current.set(matchX, 0.5, matchZ + 0.8);
+      eyeTarget.current.set(matchX, 2.6, matchZ - 3.6);
       aim.current.lerp(cameraTarget.current, follow);
       eye.current.lerp(eyeTarget.current, follow);
     } else {
@@ -242,7 +268,13 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
       viewYaw.current = wrapAngle(viewYaw.current + wrapAngle(game.cameraYaw - viewYaw.current) * turn);
       cameraTarget.current.set(player.pos.x, CAMERA_LOOK_HEIGHT, player.pos.z);
       aim.current.lerp(cameraTarget.current, follow);
-      eye.current.set(aim.current.x + Math.sin(viewYaw.current) * CAMERA_DISTANCE * game.cameraZoom, 1.2 + (CAMERA_HEIGHT - 1.2) * game.cameraZoom, aim.current.z + Math.cos(viewYaw.current) * CAMERA_DISTANCE * game.cameraZoom);
+      if (game.cameraMode === "bonnet") {
+        const heading = player.yaw;
+        eye.current.set(player.pos.x - Math.sin(heading) * 1.05, 1.35, player.pos.z - Math.cos(heading) * 1.05);
+        aim.current.set(player.pos.x + Math.sin(heading) * 8, 1.1, player.pos.z + Math.cos(heading) * 8);
+      } else {
+        eye.current.set(aim.current.x + Math.sin(viewYaw.current) * CAMERA_DISTANCE * game.cameraZoom, 1.2 + (CAMERA_HEIGHT - 1.2) * game.cameraZoom, aim.current.z + Math.cos(viewYaw.current) * CAMERA_DISTANCE * game.cameraZoom);
+      }
     }
     state.camera.position.copy(eye.current);
     state.camera.lookAt(aim.current);
@@ -269,36 +301,47 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
         <Lightformer intensity={1.5} position={[0, 10, 0]} rotation-x={Math.PI / 2} scale={[30, 30, 1]} />
         <Lightformer intensity={1} color={palette.sky} position={[-15, 5, 0]} rotation-y={Math.PI / 2} scale={[15, 15, 1]} />
       </Environment>
-      <mesh position={[12, -0.36, 8]} rotation-x={-Math.PI / 2} receiveShadow>
+      <mesh position={[game.level.width / 2, -0.36, game.level.height / 2]} rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[240, 240]} />
         <meshStandardMaterial color={palette.grass} roughness={1} />
       </mesh>
-      <mesh position={[12, -0.35, 8]} receiveShadow>
-        <boxGeometry args={[35, 0.6, 26]} />
+      <mesh position={[game.level.width / 2, -0.35, game.level.height / 2]} receiveShadow>
+        <boxGeometry args={[game.level.width + 10, 0.6, game.level.height + 10]} />
         <meshStandardMaterial color={palette.grass} map={grass} roughness={1} />
       </mesh>
       {game.level.zones.map((zone) => {
         const center = rectCenter(zone.rect);
-        const isGrass = zone.kind === "grass" || zone.kind === "field" || zone.kind === "canteen";
+        const isGrass = zone.kind === "grass" || zone.kind === "field";
         const isRoad = zone.kind === "alley" || zone.kind === "road";
+        const zoneColor = zone.kind === "market" || zone.kind === "canteen"
+          ? palette.grassLight
+          : zone.kind === "gate" || zone.kind === "store"
+            ? palette.wallTop
+            : zone.kind === "building" || zone.kind === "office" || zone.kind === "lab"
+              ? palette.floorLine
+              : zone.kind === "mud"
+                ? palette.wood
+                : palette.paper;
         return (
           <mesh key={zone.label} position={[center.x, 0, center.z]} rotation-x={-Math.PI / 2} receiveShadow>
             <planeGeometry args={[zone.rect.x1 - zone.rect.x0, zone.rect.z1 - zone.rect.z0]} />
-            <meshStandardMaterial color={isRoad ? palette.road : palette.paper} map={isGrass ? grass : floor} roughness={0.9} />
+            <meshStandardMaterial color={isRoad ? palette.road : isGrass ? palette.grass : zoneColor} map={isGrass ? grass : floor} roughness={0.9} />
           </mesh>
         );
       })}
       {game.level.barriers.map((barrier) => barrier.look === "door"
         ? <Door key={barrier.id} barrier={barrier} palette={palette} hingeRef={(node) => { if (node === null) { barrierRefs.current.delete(barrier.id); } else { barrierRefs.current.set(barrier.id, node); } }} />
         : <group key={barrier.id} ref={(node) => { if (node !== null) { barrierRefs.current.set(barrier.id, node); } }}><Wall barrier={barrier} palette={palette} /></group>)}
-      <ClassroomStructure palette={palette} />
-      <ClassroomExtras game={game} />
-      <mesh position={[12, 0.8, 0.08]}>
-        <boxGeometry args={[5.5, 1.5, 0.15]} />
-        <meshStandardMaterial color={palette.chalk} />
-      </mesh>
-      <group position={[12, 0, 0]}><SceneLabel text="অষ্টম শ্রেণি · অঙ্ক" background={palette.chalk} foreground={palette.paper} y={1.1} /></group>
-      <mesh position={[12, 0.4, 1]} castShadow><boxGeometry args={[2, 0.7, 0.6]} /><meshStandardMaterial map={wood} /></mesh>
+      {game.level.num === 1 && <>
+        <ClassroomStructure palette={palette} />
+        <ClassroomExtras game={game} />
+        <mesh position={[12, 0.8, 0.08]}>
+          <boxGeometry args={[5.5, 1.5, 0.15]} />
+          <meshStandardMaterial color={palette.chalk} />
+        </mesh>
+        <group position={[12, 0, 0]}><SceneLabel text="অষ্টম শ্রেণি · অঙ্ক" background={palette.chalk} foreground={palette.paper} y={1.1} /></group>
+        <mesh position={[12, 0.4, 1]} castShadow><boxGeometry args={[2, 0.7, 0.6]} /><meshStandardMaterial map={wood} /></mesh>
+      </>}
       {game.level.hides.map((spot) => {
         const center = rectCenter(spot.rect);
         return <group key={spot.id} position={[center.x, 0, center.z]}>
@@ -308,14 +351,20 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
           </>}
         </group>;
       })}
-      <mesh position={[12, 0.025, 14.1]} rotation-x={-Math.PI / 2} receiveShadow><planeGeometry args={[3, 2.6]} /><meshStandardMaterial color={palette.pitch} map={floor} /></mesh>
-      <mesh ref={ballRef} position={[12, 0.3, 15]} castShadow><sphereGeometry args={[0.09, 12, 8]} /><meshStandardMaterial color={palette.red} /></mesh>
-      {[13.2, 15.1].map((z) => <group key={z} position={[12, 0, z]}>
+      <mesh position={[game.level.matchSpot.x, 0.025, game.level.matchSpot.z - 0.1]} rotation-x={-Math.PI / 2} receiveShadow><planeGeometry args={[3, 2.6]} /><meshStandardMaterial color={palette.pitch} map={floor} /></mesh>
+      <mesh ref={ballRef} position={[game.level.matchSpot.x, 0.3, game.level.matchSpot.z + 0.9]} castShadow><sphereGeometry args={[0.09, 12, 8]} /><meshStandardMaterial color={palette.red} /></mesh>
+      {[game.level.matchSpot.z - 1, game.level.matchSpot.z + 0.9].map((z) => <group key={z} position={[game.level.matchSpot.x, 0, z]}>
         {[-0.14, 0, 0.14].map((x) => <mesh key={x} position={[x, 0.3, 0]} castShadow><cylinderGeometry args={[0.025, 0.025, 0.6, 5]} /><meshStandardMaterial color={palette.wood} /></mesh>)}
         <mesh position={[0, 0.6, 0]}><boxGeometry args={[0.35, 0.035, 0.035]} /><meshStandardMaterial color={palette.wood} /></mesh>
       </group>)}
       <mesh ref={targetRef} position={[6.5, 0.05, 1.2]} rotation-x={-Math.PI / 2}><ringGeometry args={[0.35, 0.5, 32]} /><meshBasicMaterial color={palette.yellow} /></mesh>
-      <Forest trees={TREE_LAYOUT} palette={palette} />
+      <group ref={bikeRef} visible={false}>
+        <BicycleModel palette={palette} />
+      </group>
+      <NeighborhoodProps props={(game.level.props ?? []).filter((prop) => prop.kind !== "bike" || !game.flags.has("bike_mounted"))} palette={palette} />
+      <Forest trees={game.level.num === 1
+        ? TREE_LAYOUT
+        : (game.level.props ?? []).filter((prop) => prop.kind === "tree").map((prop, index) => ({ x: prop.at.x, z: prop.at.z, seed: index * 37 + 3, height: 3.2 + (index % 3) * 0.6 }))} palette={palette} />
       <Suspense fallback={null}>
         <Loaded onLoad={() => { loaded.current = true; }} />
         {FIELDER_POSITIONS.map(([x, z], index) => {
@@ -323,7 +372,7 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
           if (model === undefined) {
             return null;
           }
-          return <group key={`fielder-${index}`} position={[x, 0, z]} rotation-y={Math.PI}><AnimatedPerson url={model} height={1.45} getPose={() => "idle"} /></group>;
+          return <group key={`fielder-${index}`} position={[x + game.level.matchSpot.x - 11, 0, z + game.level.matchSpot.z - 14.2]} rotation-y={Math.PI}><AnimatedPerson url={model} height={1.45} getPose={() => "idle"} /></group>;
         })}
         {game.party.map((person) => <group key={person.id} ref={(node) => { if (node !== null) { actors.current.set(person.id, node); } }} position={[person.pos.x, 0, person.pos.z]}>
           <AnimatedPerson url={FRIEND_MODELS[person.id]} height={1.45} getPose={() => {
@@ -338,15 +387,78 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
           <SceneLabel text={person.id === "rafi" ? "রাফি" : person.id === "fatik" ? "ফটিক" : person.id === "tunu" ? "টুনু" : person.id === "motu" ? "বাবু" : "নীরা"} background={person.id === "rafi" ? palette.teal : palette.paper} foreground={person.id === "rafi" ? palette.paper : palette.ink} />
         </group>)}
         {game.guards.map((guard) => <group key={guard.def.id} ref={(node) => { if (node !== null) { actors.current.set(guard.def.id, node); } }}>
-          <AnimatedPerson url={GUARD_MODELS[guard.def.kind]} height={guard.def.boss === true || guard.def.kind === "sir" ? 1.7 : 1.6} getPose={() => alertLevel(guard.meter) === "red" ? "run" : guard.wait > 0 ? "idle" : "walk"} />
+          {guard.def.kind === "cctv" ? <SecurityCamera palette={palette} /> : <AnimatedPerson url={GUARD_MODELS[guard.def.kind]} height={guard.def.boss === true || guard.def.kind === "sir" ? 1.7 : 1.6} getPose={() => alertLevel(guard.meter) === "red" ? "run" : guard.wait > 0 ? "idle" : "walk"} />}
           <SceneLabel text={guard.def.name} background={palette.paper} foreground={palette.ink} y={1.8} />
           <SightCone guard={guard.def} palette={palette} coneRef={(node) => { if (node !== null) { cones.current.set(guard.def.id, node); } }} />
         </group>)}
-        {[[-3, 6], [27, 6], [27, 12], [-3, 13]].map(([x, z], index) => <group key={index} position={[x ?? 0, 0, z ?? 0]} rotation-y={index % 2 === 0 ? 0 : Math.PI}><Model url={houseAsset.url} height={4} /></group>)}
-        
       </Suspense>
     </>
   );
+}
+
+function NeighborhoodProps({ props, palette }: { props: Array<Prop>; palette: ScenePalette }): ReactElement {
+  return <>{props.map((prop, index) => <EnvironmentProp key={`${prop.kind}-${index}`} prop={prop} palette={palette} />)}</>;
+}
+
+function EnvironmentProp({ prop, palette }: { prop: Prop; palette: ScenePalette }): ReactElement | null {
+  if (prop.kind === "tree" || prop.kind === "board" || prop.kind === "desk") {
+    return null;
+  }
+  return <group position={[prop.at.x, 0, prop.at.z]} rotation-y={prop.rot ?? 0} scale={prop.scale ?? 1}>
+    {prop.kind === "house" && <>
+      <mesh position={[0, 0.9, 0]} castShadow receiveShadow><boxGeometry args={[2.8, 1.8, 2.4]} /><meshStandardMaterial color={palette.wallTop} /></mesh>
+      <mesh position={[0, 2, 0]} rotation-y={Math.PI / 4} castShadow><coneGeometry args={[2.1, 1.1, 4]} /><meshStandardMaterial color={palette.red} /></mesh>
+      <mesh position={[0, 0.55, 1.22]} castShadow><boxGeometry args={[0.5, 1.1, 0.08]} /><meshStandardMaterial color={palette.wood} /></mesh>
+    </>}
+    {prop.kind === "stall" && <>
+      <mesh position={[0, 1, 0]} castShadow><boxGeometry args={[2, 1.6, 1.3]} /><meshStandardMaterial color={palette.wood} /></mesh>
+      <mesh position={[0, 1.9, 0]} castShadow><boxGeometry args={[2.5, 0.16, 1.8]} /><meshStandardMaterial color={palette.red} /></mesh>
+    </>}
+    {prop.kind === "counter" && <>
+      <mesh position={[0, 0.55, 0]} castShadow><boxGeometry args={[1.5, 1.1, 0.7]} /><meshStandardMaterial color={palette.wood} /></mesh>
+      <mesh position={[0, 1.12, 0]} castShadow><boxGeometry args={[1.65, 0.08, 0.82]} /><meshStandardMaterial color={palette.wallTop} /></mesh>
+    </>}
+    {prop.kind === "van" && <>
+      <mesh position={[0, 0.65, 0]} castShadow><boxGeometry args={[1.6, 1.1, 3.2]} /><meshStandardMaterial color={palette.teal} /></mesh>
+      <mesh position={[0, 1.18, 0.75]}><boxGeometry args={[1.25, 0.45, 0.08]} /><meshStandardMaterial color={palette.sky} transparent opacity={0.75} /></mesh>
+      {[-1, 1].map((x) => <mesh key={x} position={[x * 0.7, 0.3, 0.9]} rotation-z={Math.PI / 2} castShadow><cylinderGeometry args={[0.28, 0.28, 0.12, 12]} /><meshStandardMaterial color={palette.ink} /></mesh>)}
+      {[-1, 1].map((x) => <mesh key={x} position={[x * 0.7, 0.3, -1]} rotation-z={Math.PI / 2} castShadow><cylinderGeometry args={[0.28, 0.28, 0.12, 12]} /><meshStandardMaterial color={palette.ink} /></mesh>)}
+    </>}
+    {prop.kind === "rickshaw" && <>
+      <mesh position={[0, 0.8, 0]} castShadow><boxGeometry args={[1.2, 0.85, 1.7]} /><meshStandardMaterial color={palette.red} /></mesh>
+      <mesh position={[0, 1.3, 0.1]}><boxGeometry args={[1.15, 0.45, 0.08]} /><meshStandardMaterial color={palette.yellow} transparent opacity={0.7} /></mesh>
+      {[-0.7, 0.7].map((x) => <mesh key={x} position={[x, 0.35, -0.5]} rotation-z={Math.PI / 2} castShadow><cylinderGeometry args={[0.32, 0.32, 0.12, 12]} /><meshStandardMaterial color={palette.ink} /></mesh>)}
+      <mesh position={[0, 0.45, 1]} rotation-x={Math.PI / 2} castShadow><torusGeometry args={[0.28, 0.04, 6, 12]} /><meshStandardMaterial color={palette.ink} /></mesh>
+    </>}
+    {prop.kind === "ladder" && <>
+      {[-0.4, 0.4].map((x) => <mesh key={x} position={[x, 1, 0]} rotation-x={-0.18} castShadow><boxGeometry args={[0.08, 2, 0.12]} /><meshStandardMaterial color={palette.wood} /></mesh>)}
+      {Array.from({ length: 6 }, (_, index) => <mesh key={index} position={[0, 0.25 + index * 0.3, 0]} castShadow><boxGeometry args={[0.9, 0.06, 0.14]} /><meshStandardMaterial color={palette.wood} /></mesh>)}
+    </>}
+    {prop.kind === "bricks" && Array.from({ length: 5 }, (_, index) => <mesh key={index} position={[(index % 2) * 0.45, 0.18 + Math.floor(index / 2) * 0.36, 0]} castShadow><boxGeometry args={[0.75, 0.32, 0.45]} /><meshStandardMaterial color={palette.red} /></mesh>)}
+    {prop.kind === "bike" && <BicycleModel palette={palette} />}
+  </group>;
+}
+
+function BicycleModel({ palette }: { palette: ScenePalette }): ReactElement {
+  return <group>
+    {[-0.55, 0.55].map((z) => <mesh key={z} position={[0, 0.38, z]} rotation-y={Math.PI / 2} castShadow>
+      <torusGeometry args={[0.34, 0.035, 6, 18]} />
+      <meshStandardMaterial color={palette.ink} />
+    </mesh>)}
+    <mesh position={[0, 0.72, 0]} rotation-x={Math.PI / 2} castShadow><cylinderGeometry args={[0.035, 0.035, 1.15, 6]} /><meshStandardMaterial color={palette.red} /></mesh>
+    <mesh position={[0, 0.75, -0.5]} rotation-x={Math.PI / 2} castShadow><cylinderGeometry args={[0.025, 0.025, 0.75, 6]} /><meshStandardMaterial color={palette.red} /></mesh>
+    <mesh position={[0, 0.8, 0.5]} rotation-x={Math.PI / 2} castShadow><cylinderGeometry args={[0.025, 0.025, 0.75, 6]} /><meshStandardMaterial color={palette.red} /></mesh>
+    <mesh position={[0, 1, 0.55]} castShadow><boxGeometry args={[0.8, 0.06, 0.08]} /><meshStandardMaterial color={palette.wood} /></mesh>
+    <mesh position={[0, 0.78, -0.45]} castShadow><boxGeometry args={[0.42, 0.08, 0.25]} /><meshStandardMaterial color={palette.wood} /></mesh>
+  </group>;
+}
+
+function SecurityCamera({ palette }: { palette: ScenePalette }): ReactElement {
+  return <group position={[0, 1.8, 0]}>
+    <mesh castShadow><boxGeometry args={[0.34, 0.24, 0.48]} /><meshStandardMaterial color={palette.ink} /></mesh>
+    <mesh position={[0, -0.02, 0.27]}><sphereGeometry args={[0.1, 8, 8]} /><meshStandardMaterial color={palette.red} emissive={palette.red} emissiveIntensity={0.35} /></mesh>
+    <mesh position={[0, 0.3, -0.28]} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.035, 0.035, 0.5, 6]} /><meshStandardMaterial color={palette.ink} /></mesh>
+  </group>;
 }
 
 function Loaded({ onLoad }: { onLoad: () => void }): null {

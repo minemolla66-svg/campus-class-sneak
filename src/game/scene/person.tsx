@@ -36,6 +36,7 @@ export const GUARD_MODELS: Record<GuardKind, string> = {
   shop: workerAsset.url,
   moto: teacherAsset.url,
   sir: teacherAsset.url,
+  cctv: workerAsset.url,
 };
 
 export const FIELDER_MODELS: Array<string> = [girlFielderAsset.url, womanFielderAsset.url, tunuAsset.url];
