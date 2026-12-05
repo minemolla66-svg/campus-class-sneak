@@ -50,6 +50,9 @@ const FIELDER_POSITIONS: ReadonlyArray<[number, number]> = [[12, 15.6], [18, 14.
 /** Third-person chase camera feel. */
 const CAMERA_DISTANCE = 6.2;
 const CAMERA_HEIGHT = 3.6;
+const ZOOM_MIN = 0.4;
+const ZOOM_MAX = 1.8;
+function clampZoom(value: number): number { return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value)); }
 const CAMERA_LOOK_HEIGHT = 1.1;
 const CAMERA_FOLLOW = 10;
 const CAMERA_TURN_SMOOTH = 8;
@@ -101,7 +104,28 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
     let dragId: number | null = null;
     let lastX = 0;
     let turnRate = DRAG_TURN;
+    const touches = new Map<number, { x: number; y: number }>();
+    let pinchStart = 0;
+    let zoomStart = 1;
+    function spread(): number {
+      const [a, b] = [...touches.values()];
+      return a !== undefined && b !== undefined ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+    }
+    function wheel(event: WheelEvent): void {
+      event.preventDefault();
+      const dy = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1);
+      game.cameraZoom = clampZoom(game.cameraZoom * Math.exp(dy * 0.0015));
+    }
     function down(event: PointerEvent): void {
+      if (event.pointerType === "touch") {
+        touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (touches.size === 2) {
+          pinchStart = spread();
+          zoomStart = game.cameraZoom;
+          dragId = null;
+          return;
+        }
+      }
       if (dragId === null) {
         dragId = event.pointerId;
         lastX = event.clientX;
@@ -109,6 +133,13 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
       }
     }
     function move(event: PointerEvent): void {
+      if (touches.has(event.pointerId)) {
+        touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (touches.size === 2 && pinchStart > 0) {
+          game.cameraZoom = clampZoom(zoomStart * pinchStart / Math.max(1, spread()));
+          return;
+        }
+      }
       if (event.pointerId !== dragId) {
         return;
       }
@@ -117,16 +148,22 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
       lastDrag.current = game.clock;
     }
     function up(event: PointerEvent): void {
+      touches.delete(event.pointerId);
+      if (touches.size < 2) {
+        pinchStart = 0;
+      }
       if (event.pointerId === dragId) {
         dragId = null;
       }
     }
     node?.addEventListener("pointerdown", down);
+    node?.addEventListener("wheel", wheel, { passive: false });
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
     return () => {
       node?.removeEventListener("pointerdown", down);
+      node?.removeEventListener("wheel", wheel);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
@@ -205,7 +242,7 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
       viewYaw.current = wrapAngle(viewYaw.current + wrapAngle(game.cameraYaw - viewYaw.current) * turn);
       cameraTarget.current.set(player.pos.x, CAMERA_LOOK_HEIGHT, player.pos.z);
       aim.current.lerp(cameraTarget.current, follow);
-      eye.current.set(aim.current.x + Math.sin(viewYaw.current) * CAMERA_DISTANCE, CAMERA_HEIGHT, aim.current.z + Math.cos(viewYaw.current) * CAMERA_DISTANCE);
+      eye.current.set(aim.current.x + Math.sin(viewYaw.current) * CAMERA_DISTANCE * game.cameraZoom, 1.2 + (CAMERA_HEIGHT - 1.2) * game.cameraZoom, aim.current.z + Math.cos(viewYaw.current) * CAMERA_DISTANCE * game.cameraZoom);
     }
     state.camera.position.copy(eye.current);
     state.camera.lookAt(aim.current);

@@ -85,6 +85,7 @@ export class BunkGame {
   velocity: Vec2 = { x: 0, z: 0 };
   teacherWatching = false;
   cameraYaw = DEFAULT_CAMERA_YAW;
+  cameraZoom = 1;
   teacherPenalty = 0;
   excuseClock = 0;
   dialogId = "";

@@ -31,3 +31,8 @@ The attached plan schedules levels 6–20 and online multiplayer as subsequent c
 - [x] Steadier third-person camera behind Rafi; drag to turn.
 - [x] Joystick with dead zone, walk/run by push distance, shown on all touch screens.
 - [x] Leafier procedural trees in place of the blocky ones.
+
+## Camera zoom
+
+- [x] Pinch (two fingers) or mouse wheel zooms the chase camera closer or farther.
+- [ ] Car hood view — the game has no drivable cars yet.
