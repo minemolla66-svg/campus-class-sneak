@@ -1,3 +1,4 @@
+import { ClassroomExtras } from "./classroom-extras";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer, Sky, useGLTF } from "@react-three/drei";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
@@ -254,6 +255,7 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
         ? <Door key={barrier.id} barrier={barrier} palette={palette} hingeRef={(node) => { if (node === null) { barrierRefs.current.delete(barrier.id); } else { barrierRefs.current.set(barrier.id, node); } }} />
         : <group key={barrier.id} ref={(node) => { if (node !== null) { barrierRefs.current.set(barrier.id, node); } }}><Wall barrier={barrier} palette={palette} /></group>)}
       <ClassroomStructure palette={palette} />
+      <ClassroomExtras game={game} />
       <mesh position={[12, 0.8, 0.08]}>
         <boxGeometry args={[5.5, 1.5, 0.15]} />
         <meshStandardMaterial color={palette.chalk} />

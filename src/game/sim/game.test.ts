@@ -3,8 +3,13 @@ import { BunkGame } from "./game";
 import { FIRST_LEVELS } from "./levels/first-chapter";
 
 describe("playable story", () => {
-  it("keeps all first-five level duration targets at least ten minutes", () => {
-    expect(FIRST_LEVELS.map((level) => level.minutes)).toEqual([10, 11, 10, 12, 10]);
+  it("tells the player to take the bag first at a locked door", () => {
+    const game = new BunkGame();
+    game.mode = "play";
+    game.player().pos = { x: 13, z: 4.05 };
+    game.interact();
+    expect(game.message).toBe("আগে বেঞ্চের পাশ থেকে ব্যাগটি নাও!");
+    expect(FIRST_LEVELS.length).toBe(5);
   });
   it("does not move while paused or during planning", () => {
     const game = new BunkGame();

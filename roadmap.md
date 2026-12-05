@@ -15,8 +15,9 @@ The browser flow uses dev teleport and fixed timing to verify interactions and r
 The attached plan schedules levels 6–20 and online multiplayer as subsequent chapter releases. They are not presented as playable in this first preview.
 ## New feedback (open)
 
-- [ ] Make the classroom bag visible, collectible and clear in purpose.
-- [ ] Make each displayed level duration reflect meaningful gameplay, without idle waiting or filler.
+- [x] Make the classroom bag visible, collectible and clear in purpose (locked door now says to take the bag).
+- [x] Replace fixed minute labels with honest step progress.
+- [ ] Seated start at the bench with the teacher turning to check (requested, not built yet).
 
 ## Current request (open)
 
@@ -25,7 +26,7 @@ The attached plan schedules levels 6–20 and online multiplayer as subsequent c
 
 ## Requested next (open)
 
-- [ ] Give levels 2–5 their own maps, objectives and obstacles with at least 10 minutes of play each (currently they reuse the Level 1 map).
+- [ ] Give levels 2–5 their own maps, objectives and obstacles with real tasks and no idle padding (currently they reuse the Level 1 map).
 - [ ] Realistic human characters — waiting on a licensed realistic .glb from the user; no free CC0 realistic people were available.
 - [x] Steadier third-person camera behind Rafi; drag to turn.
 - [x] Joystick with dead zone, walk/run by push distance, shown on all touch screens.

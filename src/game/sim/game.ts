@@ -181,7 +181,16 @@ export class BunkGame {
     }
     const item = this.nearest();
     if (item === null) {
-      this.notice("আরও কাছে যাও");
+      const locked = this.level.interactables.find((entry) => (entry.phase === undefined || entry.phase === this.phase)
+        && dist(entry.at, this.player().pos) <= (entry.radius ?? 1.2)
+        && !(entry.requireFlags ?? []).every((flag) => this.flags.has(flag)));
+      if (locked === undefined) {
+        this.notice("আরও কাছে যাও");
+      } else if ((locked.requireFlags ?? []).includes("has_bag")) {
+        this.notice("আগে বেঞ্চের পাশ থেকে ব্যাগটি নাও!");
+      } else {
+        this.notice(`আগে: ${this.objective().text}`);
+      }
       return;
     }
     if (item.excuseDoor !== undefined) {
