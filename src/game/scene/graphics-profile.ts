@@ -6,25 +6,55 @@ export interface AutoGraphicsProfile {
   antialias: boolean;
 }
 
-function hardwareConstrained(): boolean {
-  const memory = typeof navigator !== "undefined" && "deviceMemory" in navigator
-    ? Number(navigator.deviceMemory)
-    : 6;
-  const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency ?? 4 : 4;
-  return memory <= 6 || cores <= 4;
+export interface GraphicsCapabilities {
+  deviceMemoryGb: number | null;
+  hardwareConcurrency: number;
+  touchInput: boolean;
+  pixelRatio: number;
+}
+
+export function selectAutoGraphicsProfile(capabilities: GraphicsCapabilities): AutoGraphicsProfile {
+  const constrained = capabilities.touchInput
+    || (capabilities.deviceMemoryGb !== null && capabilities.deviceMemoryGb <= 6)
+    || capabilities.hardwareConcurrency <= 4;
+
+  if (constrained) {
+    return {
+      dpr: Math.min(1, capabilities.pixelRatio),
+      shadowMapSize: 512,
+      environmentResolution: 32,
+      far: 350,
+      antialias: false,
+    };
+  }
+
+  return {
+    dpr: Math.min(1.5, capabilities.pixelRatio),
+    shadowMapSize: 1024,
+    environmentResolution: 64,
+    far: 500,
+    antialias: true,
+  };
 }
 
 export function getAutoGraphicsProfile(): AutoGraphicsProfile {
-  if (typeof window === "undefined") {
-    return { dpr: 1.25, shadowMapSize: 1024, environmentResolution: 64, far: 500, antialias: false };
+  if (typeof window === "undefined" || typeof navigator === "undefined") {
+    return {
+      dpr: 1,
+      shadowMapSize: 512,
+      environmentResolution: 32,
+      far: 350,
+      antialias: false,
+    };
   }
 
-  const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
-  const constrained = coarsePointer || hardwareConstrained();
+  const deviceMemory = "deviceMemory" in navigator ? Number(navigator.deviceMemory) : null;
+  const capabilities: GraphicsCapabilities = {
+    deviceMemoryGb: deviceMemory,
+    hardwareConcurrency: navigator.hardwareConcurrency ?? 4,
+    touchInput: window.matchMedia("(pointer: coarse)").matches,
+    pixelRatio: window.devicePixelRatio || 1,
+  };
 
-  if (constrained) {
-    return { dpr: 1, shadowMapSize: 512, environmentResolution: 32, far: 350, antialias: false };
-  }
-
-  return { dpr: 1.5, shadowMapSize: 1024, environmentResolution: 64, far: 500, antialias: true };
+  return selectAutoGraphicsProfile(capabilities);
 }
