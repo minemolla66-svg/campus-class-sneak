@@ -2,7 +2,7 @@ import { ClassroomExtras } from "./classroom-extras";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer, Sky, useGLTF } from "@react-three/drei";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BoxGeometry, MeshStandardMaterial, Object3D, Vector3 } from "three";
+import { BoxGeometry, MeshStandardMaterial, Object3D, PerspectiveCamera, Vector3 } from "three";
 import type { BufferGeometry, DirectionalLight, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial } from "three";
 import type { ReactElement, RefObject } from "react";
 
@@ -165,7 +165,7 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange }
         return;
       }
       game.cameraYaw = wrapAngle(game.cameraYaw - (event.clientX - lastX) * turnRate);
-      game.cameraPitch = Math.min(0.75, Math.max(-0.55, game.cameraPitch - (event.clientY - lastY) * turnRate));
+      game.cameraPitch = Math.min(Math.PI / 3, Math.max(-Math.PI / 3, game.cameraPitch - (event.clientY - lastY) * turnRate));
       lastY = event.clientY;
       lastX = event.clientX;
       lastDrag.current = game.clock;
@@ -223,6 +223,7 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange }
       teacherWriting: !game.teacherWarning && !game.teacherWatching,
       teacherWarning: game.teacherWarning,
       guardsWalking: game.guards.some((guard) => guard.wait <= 0 && !guard.away),
+      rain: game.flags.has("rain_started") || (game.level.rainFlag !== undefined && game.flags.has(game.level.rainFlag)),
     });
     for (const person of game.party) {
       const group = actors.current.get(person.id);
@@ -330,6 +331,13 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange }
     }
     state.camera.position.copy(eye.current);
     state.camera.lookAt(aim.current);
+    if (state.camera instanceof PerspectiveCamera) {
+      const targetFov = game.cameraMode === "first_person" ? 75 : fieldOfView;
+      if (state.camera.fov !== targetFov) {
+        state.camera.fov = targetFov;
+        state.camera.updateProjectionMatrix();
+      }
+    }
     if (sun.current !== null) {
       sun.current.position.set(aim.current.x - 9, 18, aim.current.z + 6);
       sun.current.target.position.set(aim.current.x, 0, aim.current.z);

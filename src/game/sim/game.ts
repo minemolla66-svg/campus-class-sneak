@@ -272,6 +272,12 @@ export class BunkGame {
   }
 
   applyInteraction(item: Interactable): void {
+    if (item.openBarrier !== undefined) {
+      playGameSound("door");
+    }
+    if (item.id === "rickshaw") {
+      playGameSound("rickshaw");
+    }
     if (item.cost !== undefined && this.save.coins < item.cost) {
       this.notice("কয়েন কম — ভিড়ের রাস্তা দিয়ে যাও");
       return;

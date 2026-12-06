@@ -25,6 +25,13 @@ describe("playable story", () => {
     expect(game.guards).toHaveLength(0);
     expect(game.level.interactables).toHaveLength(0);
   });
+  it("sets the final derby as a six-ball ten-run challenge", () => {
+    const game = new BunkGame();
+    game.loadLevel(5);
+    expect(game.level.title).toBe("মহা ফাইনাল: পাড়া বনাম স্কুল");
+    expect(game.level.match.target).toBe(10);
+    expect(game.level.match.balls).toBe(6);
+  });
   it("requires a key to unlock the level four main gate", () => {
     const game = new BunkGame();
     game.loadLevel(4);
