@@ -235,6 +235,8 @@ progress::-webkit-progress-value { background: var(--game-teal); }
 .action-toolbar button { height: 50px; min-width: 50px; box-shadow: var(--game-shadow); }
 .interact-label { position: absolute; left: 50%; bottom: 108px; transform: translateX(-50%); max-width: calc(100% - 40px); }
 .interact-label button { min-height: 46px; height: auto; white-space: normal; text-align: center; padding: 12px 20px; }
+.camera-reticle { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; transform: translate(-50%, -50%); border: 1px solid rgba(255, 255, 255, 0.82); border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); }
+.camera-reticle span { position: absolute; left: 5px; top: 5px; width: 2px; height: 2px; border-radius: 50%; background: var(--game-yellow); }
 .story-panel { position: absolute; right: 28px; bottom: 110px; width: 340px; max-height: calc(100% - 210px); overflow: auto; border-radius: 8px; padding: 26px; background: var(--game-paper); box-shadow: var(--game-shadow); pointer-events: auto; }
 .story-eyebrow { display: flex; align-items: center; gap: 7px; color: var(--game-teal); font-size: 11px; font-weight: 700; margin-bottom: 12px; }
 .story-panel h2 { font-size: 26px; font-weight: 800; line-height: 1.5; margin: 0 0 10px; }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BunkGame } from "./game";
 import { FIRST_LEVELS } from "./levels/first-chapter";
 import { CITY_BUILDINGS, CITY_PROTOTYPE } from "./levels/city-prototype";
+import { SITUPS_SECONDS, SITUPS_TAPS } from "./suspicion";
 
 describe("playable story", () => {
   it("lets joystick input move Rafi out of the starting bench without overlapping a bench", () => {
@@ -37,6 +38,13 @@ describe("playable story", () => {
     expect(game.guards).toHaveLength(0);
     expect(game.level.interactables).toHaveLength(0);
   });
+  it("sets the final derby as a six-ball ten-run challenge", () => {
+    const game = new BunkGame();
+    game.loadLevel(5);
+    expect(game.level.title).toBe("মহা ফাইনাল: পাড়া বনাম স্কুল");
+    expect(game.level.match.target).toBe(10);
+    expect(game.level.match.balls).toBe(6);
+  });
   it("requires a key to unlock the level four main gate", () => {
     const game = new BunkGame();
     game.loadLevel(4);
@@ -50,24 +58,26 @@ describe("playable story", () => {
   it("lets Rafi leave the bench while the teacher is writing, but not while turning", () => {
     const game = new BunkGame();
     game.mode = "play";
-    game.clock = 12.5;
+    game.clock = 9;
+    game.step({ forward: 1, right: 0, run: false }, 0.05);
+    expect(game.teacherWarning).toBe(false);
+    expect(game.seated).toBe(false);
+    expect(game.mode).toBe("play");
+    game.seated = true;
+    game.clock = 11;
     game.step({ forward: 1, right: 0, run: false }, 0.05);
     expect(game.teacherWarning).toBe(true);
     expect(game.seated).toBe(true);
-    expect(game.mode).toBe("play");
-    game.clock = 0;
-    game.step({ forward: 1, right: 0, run: false }, 0.05);
-    expect(game.seated).toBe(false);
   });
-  it("warns for 1.5 seconds and catches a standing student in under 1.5 seconds", () => {
+  it("warns for 2 seconds and catches a standing student during class watching", () => {
     const game = new BunkGame();
     game.mode = "play";
     game.seated = false;
-    game.clock = 12;
+    game.clock = 11;
     game.step({ forward: 0, right: 0, run: false }, 0.05);
     expect(game.teacherWarning).toBe(true);
     expect(game.teacherWatching).toBe(false);
-    game.clock = 13.45;
+    game.clock = 12.5;
     game.step({ forward: 0, right: 0, run: false }, 0.05);
     expect(game.teacherWatching).toBe(true);
     expect(game.teacherPenalty).toBeCloseTo(3.75);
@@ -163,7 +173,7 @@ describe("playable story", () => {
   it("collects a bag and needs an excuse to open the classroom door", () => {
     const game = new BunkGame();
     game.mode = "play";
-    game.player().pos = { x: 6.5, z: 1.2 };
+    game.player().pos = { x: 5.2, z: 1.35 };
     game.interact();
     expect(game.inventory.has("bag")).toBe(true);
     game.player().pos = { x: 13, z: 4.05 };
@@ -173,19 +183,32 @@ describe("playable story", () => {
     game.chooseExcuse("bathroom");
     expect(game.flags.has("door_open")).toBe(true);
   });
-  it("restores the checkpoint after twenty punishment taps", () => {
+  it("places the bag within immediate reach of Rafi's starting bench", () => {
+    const game = new BunkGame();
+    const bag = game.level.interactables.find((item) => item.id === "bag");
+    expect(bag?.at).toEqual({ x: 5.2, z: 1.35 });
+    expect(game.player().pos).toEqual({ x: 5, z: 3.1 });
+    expect(SITUPS_SECONDS).toBe(15);
+    expect(SITUPS_TAPS).toBe(20);
+  });
+  it("keeps capture punishment and restores the latest checkpoint", () => {
     const game = new BunkGame();
     game.mode = "play";
-    game.makeCheckpoint("ক্লাসরুম");
+    game.inventory.add("bag");
+    game.flags.add("door_open");
     game.player().pos = { x: 10, z: 9 };
+    game.makeCheckpoint("ক্লাসরুম");
     game.capture();
+    expect(game.mode).toBe("punishment");
     for (let tap = 0; tap < 19; tap += 1) {
       game.tapPunishment();
     }
     expect(game.mode).toBe("punishment");
     game.tapPunishment();
     expect(game.mode).toBe("play");
-    expect(game.player().pos).toEqual({ x: 5, z: 3.1 });
+    expect(game.player().pos).toEqual({ x: 10, z: 9 });
+    expect(game.guards.find((guard) => guard.def.id === "sir")?.away).toBe(true);
+    expect(game.guards.find((guard) => guard.def.id === "sir")?.distracted).toBe(8);
   });
   it("wins the six-ball twelve-run match with two perfect sixes", () => {
     const game = new BunkGame();
@@ -239,6 +262,6 @@ describe("playable story", () => {
     boss.yaw = 0;
     boss.meter = 99;
     game.stepGuard(boss, false, 0.05);
-    expect(game.mode).toBe("failed");
+    expect(game.mode).toBe("punishment");
   });
 });

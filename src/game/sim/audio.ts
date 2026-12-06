@@ -1,6 +1,6 @@
 import type { Move } from "./types";
 
-export type GameSound = "warning" | "caught" | "success" | "footstep" | "runstep" | "chalk" | "teacher" | "bat" | "crowd";
+export type GameSound = "warning" | "caught" | "success" | "footstep" | "runstep" | "chalk" | "teacher" | "bat" | "crowd" | "bell" | "rickshaw" | "train" | "door";
 
 interface AudioRig {
   context: AudioContext;
@@ -8,6 +8,7 @@ interface AudioRig {
   fan: GainNode;
   heartbeat: GainNode;
   ambience: GainNode;
+  rain: GainNode;
 }
 
 interface AudioState {
@@ -20,6 +21,7 @@ interface AudioState {
   teacherWriting: boolean;
   teacherWarning: boolean;
   guardsWalking: boolean;
+  rain: boolean;
 }
 
 let rig: AudioRig | null = null;
@@ -27,6 +29,7 @@ let nextFootstep = 0;
 let nextChalk = 0;
 let previousMode = "";
 let previousTeacherWarning = false;
+let nextTrain = 35;
 
 function getRig(): AudioRig | null {
   if (globalThis.document === undefined) {
@@ -80,7 +83,24 @@ function getRig(): AudioRig | null {
   pulse.connect(pulseDepth);
   pulseDepth.connect(heartbeat.gain);
   pulse.start();
-  rig = { context, master, fan, heartbeat, ambience };
+  const rain = context.createGain();
+  rain.gain.value = 0;
+  rain.connect(master);
+  const rainBuffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+  const rainData = rainBuffer.getChannelData(0);
+  for (let index = 0; index < rainData.length; index += 1) {
+    rainData[index] = Math.random() * 2 - 1;
+  }
+  const rainNoise = context.createBufferSource();
+  const rainFilter = context.createBiquadFilter();
+  rainFilter.type = "lowpass";
+  rainFilter.frequency.value = 1200;
+  rainNoise.buffer = rainBuffer;
+  rainNoise.loop = true;
+  rainNoise.connect(rainFilter);
+  rainFilter.connect(rain);
+  rainNoise.start();
+  rig = { context, master, fan, heartbeat, ambience, rain };
   return rig;
 }
 
@@ -99,20 +119,31 @@ function tone(
     teacher: 265,
     bat: 210,
     crowd: 480,
+    bell: 880,
+    rickshaw: 1320,
+    train: 220,
+    door: 180,
   };
   const notes = sound === "success" ? [523, 659, 784, 1046]
     : sound === "teacher" ? [265, 310, 245]
       : sound === "bat" ? [210, 510]
         : sound === "crowd" ? [392, 523, 659, 784]
+          : sound === "bell" ? [880, 660, 880]
+            : sound === "rickshaw" ? [1320, 990]
+              : sound === "train" ? [220, 196, 165]
           : [frequency[sound]];
-  const duration = sound === "success" || sound === "crowd" ? 0.5 : sound === "chalk" ? 0.06 : sound === "bat" ? 0.14 : 0.22;
+  const duration = sound === "success" || sound === "crowd" || sound === "bell" ? 0.5 : sound === "chalk" ? 0.06 : sound === "bat" || sound === "rickshaw" ? 0.14 : sound === "train" ? 0.75 : 0.22;
   notes.forEach((note, index) => {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     const start = context.currentTime + index * 0.1;
-    oscillator.type = sound === "caught" || sound === "teacher" ? "sawtooth" : sound === "chalk" || sound === "bat" ? "square" : "sine";
+    oscillator.type = sound === "caught" || sound === "teacher" || sound === "train" ? "sawtooth" : sound === "chalk" || sound === "bat" || sound === "door" ? "square" : "sine";
     oscillator.frequency.value = note;
-    gain.gain.setValueAtTime(sound === "footstep" ? 0.025 : sound === "runstep" ? 0.055 : sound === "teacher" ? 0.035 : sound === "crowd" ? 0.045 : 0.08, start);
+    if (sound === "train") {
+      oscillator.frequency.setValueAtTime(note, start);
+      oscillator.frequency.linearRampToValueAtTime(note * 1.08, start + duration);
+    }
+    gain.gain.setValueAtTime(sound === "footstep" ? 0.025 : sound === "runstep" ? 0.055 : sound === "teacher" ? 0.035 : sound === "crowd" ? 0.045 : sound === "door" ? 0.045 : sound === "train" ? 0.06 : 0.08, start);
     gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
     oscillator.connect(gain);
     gain.connect(destination);
@@ -158,14 +189,16 @@ export function updateGameAudio(state: AudioState): void {
   const active = state.mode === "play" || state.mode === "dialog" || state.mode === "planning";
   const fanLevel = state.level === 1 && active ? 0.08 : 0;
   const ambienceLevel = state.level === 1 && active ? 0.035 : 0;
+  const rainLevel = state.rain && active ? 0.075 : 0;
   const heartLevel = state.mode === "play" && state.meter >= 50
     ? Math.min(0.08, 0.015 + (state.meter - 50) * 0.0013)
     : 0;
   audio.fan.gain.setTargetAtTime(fanLevel, audio.context.currentTime, 0.25);
   audio.ambience.gain.setTargetAtTime(ambienceLevel, audio.context.currentTime, 0.4);
   audio.heartbeat.gain.setTargetAtTime(heartLevel, audio.context.currentTime, 0.12);
+  audio.rain.gain.setTargetAtTime(rainLevel, audio.context.currentTime, 0.6);
   if (state.mode === "failed" && previousMode !== "failed") {
-    tone("caught", audio.context, audio.master);
+    tone("bell", audio.context, audio.master);
   }
   if (state.level === 1 && state.phase === "escape" && state.mode === "play" && state.teacherWriting && state.clock >= nextChalk) {
     tone("chalk", audio.context, audio.master);
@@ -183,6 +216,10 @@ export function updateGameAudio(state: AudioState): void {
     tone(state.move === "run" ? "runstep" : "footstep", audio.context, audio.master);
     nextFootstep = state.clock + (state.move === "run" || state.guardsWalking ? 0.3 : 0.48);
   }
+  if (state.level === 3 && state.mode === "play" && state.clock >= nextTrain) {
+    tone("train", audio.context, audio.master);
+    nextTrain = state.clock + 35;
+  }
   previousMode = state.mode;
   previousTeacherWarning = state.teacherWarning;
 }
@@ -192,4 +229,5 @@ export function resetGameAudio(): void {
   nextChalk = 0;
   previousMode = "";
   previousTeacherWarning = false;
+  nextTrain = 35;
 }

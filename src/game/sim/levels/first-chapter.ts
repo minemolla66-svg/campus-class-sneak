@@ -108,7 +108,7 @@ const level4: LevelDef = {
 };
 
 const level5: LevelDef = {
-  ...level1, num: 5, title: "উঁচু দেয়াল", subtitle: "তিন রাস্তার এক অভিযান", minutes: 10, team: ["rafi", "tunu", "motu", "nira"],
+  ...level1, num: 5, title: "মহা ফাইনাল: পাড়া বনাম স্কুল", subtitle: "শেষ ওভারে ১০ রান", minutes: 10, team: ["rafi", "tunu", "motu", "nira"],
   newSkill: "দড়ি, ছাদ ও নির্মাণাধীন ভবন", twist: "বৃষ্টিতে মাঠ ভেজা", rainFlag: "rain_started",
   width: 64, height: 48,
   zones: [
@@ -136,11 +136,11 @@ const level5: LevelDef = {
     { id: "shop_keeper", name: "বাজারের দোকানি", kind: "shop", view: 5, fov: 90, hear: { walk: 2, run: 5, brk: 6 }, speed: 1, runSpeed: 2, route: [{ at: v(36, 12), wait: 15, label: "দোকানের সামনে", look: v(34, 15) }, { at: v(28, 12), wait: 12, label: "বাজারের পথ" }] },
   ],
   noises: [{ id: "mud", rect: r(6, 11, 16, 12.3), kind: "water", label: "কাদা" }, { id: "market_brick", rect: r(25, 14, 38, 15.5), kind: "brick", label: "বাজারের ইটের রাস্তা" }],
-  coins: 200, opponent: "মোড়ের বাঘ", starRule: "roofRoute", stars: ["মাঠে পৌঁছানো", "ম্যাচ জেতা", "ছাদের রাস্তা"], unlock: "ছাতা", match: { ...level1.match, opponent: "মোড়ের বাঘ", target: 25, balls: 10, wet: true, switchBatsman: true },
+  coins: 200, opponent: "মোড়ের বাঘ", starRule: "roofRoute", stars: ["মাঠে পৌঁছানো", "ম্যাচ জেতা", "ছাদের রাস্তা"], unlock: "ছাতা", match: { ...level1.match, opponent: "মোড়ের বাঘ", target: 10, balls: 6, idealPlay: "শেষ ওভারে ১০ রান — টাইমিং ঠিক হলে চার ও ছক্কায় জয়", wet: true, switchBatsman: true },
   props: [{ kind: "stall", at: v(31, 8) }, { kind: "counter", at: v(33, 8) }, { kind: "house", at: v(28, 3) }, { kind: "house", at: v(36, 4) }, { kind: "house", at: v(48, 3) }, { kind: "house", at: v(57, 6) }, { kind: "rickshaw", at: v(28, 13) }, { kind: "stall", at: v(48, 11) }, { kind: "counter", at: v(51, 11) }, { kind: "house", at: v(44, 21) }, { kind: "house", at: v(56, 23) }, { kind: "bike", at: v(22, 11.8) }, { kind: "tree", at: v(3, 23) }, { kind: "tree", at: v(11, 25) }, { kind: "tree", at: v(34, 22) }, { kind: "tree", at: v(18, 38) }, { kind: "tree", at: v(59, 39) }, { kind: "van", at: v(36, 17) }],
   matchSpot: v(42, 32),
   returnSpawn: v(42, 32),
-  dialogs: { ...level1.dialogs, d1: { speaker: "nira", text: "রাতারাতি দেয়াল উঁচু! ল্যাবে দড়ি আছে। তিনটা রাস্তা বেছে নিতে পারো।", choices: [{ label: "ছাদের রাস্তা?", next: "d2a" }, { label: "ভবন দিয়ে?", next: "d2b" }] }, d2a: { speaker: "nira", text: "ডান দিকের ছাদ দ্রুত, কিন্তু খোলা। স্যারের লুঙ্গি ছুঁবে না!" }, d2b: { speaker: "motu", text: "বাঁ দিকের ভবনে লুকানো সহজ। ইট ফেলবে না, শব্দ হবে।" } },
+  dialogs: { ...level1.dialogs, d1: { speaker: "nira", text: "আজ পাড়া বনাম স্কুলের ফাইনাল! মাঠে পৌঁছাতে আগে ল্যাবের দড়ি নিতে হবে।", choices: [{ label: "ছাদের রাস্তা?", next: "d2a" }, { label: "ভবন দিয়ে?", next: "d2b" }] }, d2a: { speaker: "nira", text: "ছাদের রাস্তা দ্রুত, কিন্তু খোলা। শেষে এক ওভারে ১০ রান—বল দেখে শট নিও!" }, d2b: { speaker: "motu", text: "নির্মাণাধীন ভবনে আড়াল আছে, তবে ইট ফেললে শব্দ হবে। মাঠে গেলে ছয় বলে ১০ রান তুলতে হবে!" } },
 };
 
 export const FIRST_LEVELS: ReadonlyArray<LevelDef> = [level1, level2, level3, level4, level5];
