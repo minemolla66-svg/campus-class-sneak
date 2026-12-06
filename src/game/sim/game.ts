@@ -16,16 +16,16 @@ export const RUN_SPEED = 4.6;
 export const CROUCH_SPEED = 1.25;
 export const PLAYER_RADIUS = 0.2;
 const TEACHER_TOUCH_RADIUS = 0.75;
-const TEACHER_CYCLE_SECONDS = 18;
-const TEACHER_WRITES_SECONDS = 12;
-const TEACHER_WARNING_SECONDS = 1.5;
+const TEACHER_CYCLE_SECONDS = 16;
+const TEACHER_WRITES_SECONDS = 10;
+const TEACHER_WARNING_SECONDS = 2;
 const BIKE_MAX_SPEED = 7.2;
 const BIKE_ACCELERATION = 4.5;
 const BIKE_COAST_DECELERATION = 0.8;
 const BIKE_BRAKE_DECELERATION = 9;
 const BIKE_TURN_RATE = 1.4;
 
-export type GameMode = "planning" | "play" | "dialog" | "excuse" | "acting" | "match" | "punishment" | "call" | "complete" | "failed";
+export type GameMode = "planning" | "play" | "dialog" | "excuse" | "acting" | "match" | "punishment" | "call" | "caught" | "complete" | "failed";
 
 export interface Person {
   id: CharId;
@@ -96,13 +96,14 @@ export class BunkGame {
   teacherWatching = false;
   teacherWarning = false;
   cameraYaw = DEFAULT_CAMERA_YAW;
+  cameraPitch = 0;
   cameraZoom = 1;
   teacherPenalty = 0;
   caughtFlash = 0;
   seated = false;
   vehicle: "none" | "bike" = "none";
   vehicleSpeed = 0;
-  cameraMode: "chase" | "bonnet" = "chase";
+  cameraMode: "chase" | "bonnet" | "first_person" = "chase";
   teacherWasWarned = false;
   excuseClock = 0;
   dialogId = "";
@@ -147,6 +148,7 @@ export class BunkGame {
     this.vehicle = "none";
     this.vehicleSpeed = 0;
     this.cameraMode = "chase";
+    this.cameraPitch = 0;
     this.cameraZoom = num === 6 ? 2 : 1;
     if (num === 6) {
       this.cameraYaw = 0;
@@ -380,6 +382,11 @@ export class BunkGame {
     }
     if (this.mode === "punishment" && this.taps >= SITUPS_TAPS) {
       this.restoreCheckpoint();
+      const teacher = this.guards.find((guard) => guard.def.id === "sir");
+      if (teacher !== undefined) {
+        teacher.away = true;
+        teacher.distracted = 8;
+      }
     }
   }
 
@@ -680,6 +687,10 @@ export class BunkGame {
     if (guard.distracted > 0) {
       guard.distracted -= dt;
       guard.meter = Math.max(0, guard.meter - 5 * dt);
+      if (guard.distracted <= 0) {
+        guard.distracted = 0;
+        guard.away = false;
+      }
       return;
     }
     if (definition.sleeper === true && !this.stats.sleeperWoke) {
@@ -701,7 +712,7 @@ export class BunkGame {
     guard.meter = clampMeter(guard.meter + suspicionRate({ seen, heard, close: distance < 2, hidden, move: this.move, mult: this.active === "tunu" ? 1.2 : 1 }) * dt);
     this.stats.maxMeter = Math.max(this.stats.maxMeter, guard.meter);
     if (definition.boss === true && guard.meter >= 100) {
-      this.mode = "failed";
+      this.capture();
       this.notice("জব্বার স্যার পুরোপুরি টের পেয়েছেন!");
       return;
     }

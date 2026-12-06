@@ -42,7 +42,7 @@ export const level1: LevelDef = {
   ],
   noises: [],
   interactables: [
-    { id: "bag", at: v(6.5, 1.2), label: "ব্যাগ গুছিয়ে নাও", give: "bag", setFlags: ["has_bag"], once: true },
+    { id: "bag", at: v(5.2, 1.35), label: "ব্যাগ গুছিয়ে নাও", give: "bag", setFlags: ["has_bag"], once: true },
     { id: "seat_escape", at: v(5, 3.1), label: "বেঞ্চে ফিরে বসো", phase: "escape", seat: true, setFlags: ["sat_before_teacher"] },
     { id: "seat_escape_middle", at: v(5, 2.2), label: "খালি বেঞ্চে বসো", phase: "escape", seat: true, setFlags: ["sat_before_teacher"] },
     { id: "seat_escape_front", at: v(5, 1.3), label: "খালি বেঞ্চে বসো", phase: "escape", seat: true, setFlags: ["sat_before_teacher"] },
@@ -177,7 +177,7 @@ export const level1: LevelDef = {
   spawns: { rafi: v(5, 3.1), fatik: v(9, 1.3) },
   returnSpawn: v(11, 14.2),
   escapeSteps: [
-    { text: "ব্যাগ গুছিয়ে নাও", flags: ["has_bag"], target: v(6.5, 1.2) },
+    { text: "ব্যাগ গুছিয়ে নাও", flags: ["has_bag"], target: v(5.2, 1.35) },
     { text: "স্যার বোর্ডে লিখলে হাঁটো, চক থামলে থামো — দরজায় যাও", flags: ["at_door"], target: v(13, 3.9) },
     { text: "দরজায় অজুহাত কার্ড দেখাও", flags: ["door_open"], target: v(13, 4.05) },
     { text: "কাশেম চাচাকে এড়িয়ে সিঁড়িতে যাও (দরকারে ঝোপে লুকাও)", flags: ["at_stairs"], target: v(13, 7.8) },

@@ -21,12 +21,12 @@ describe("plan v3 rules", () => {
   it("abandons a chase after eight seconds out of sight", () => {
     expect(CHASE_GIVE_UP_SECONDS).toBe(8);
   });
-  it("uses twenty taps in ten seconds for the first two catches and a call for the third", () => {
+  it("uses twenty taps in fifteen seconds for the first two catches and a call for the third", () => {
     expect(caughtOutcome(1)).toBe("situps");
     expect(caughtOutcome(2)).toBe("situps");
     expect(caughtOutcome(3)).toBe("motherCall");
     expect(SITUPS_TAPS).toBe(20);
-    expect(SITUPS_SECONDS).toBe(10);
+    expect(SITUPS_SECONDS).toBe(15);
   });
   it("gives one, four and six runs for perfect timing", () => {
     expect(classifyTiming(0.5)).toBe("green");

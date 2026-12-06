@@ -122,6 +122,7 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange }
     const node = wrapper.current;
     let dragId: number | null = null;
     let lastX = 0;
+    let lastY = 0;
     let turnRate = DRAG_TURN;
     const touches = new Map<number, { x: number; y: number }>();
     let pinchStart = 0;
@@ -148,6 +149,7 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange }
       if (dragId === null) {
         dragId = event.pointerId;
         lastX = event.clientX;
+        lastY = event.clientY;
         turnRate = event.pointerType === "touch" ? TOUCH_DRAG_TURN : DRAG_TURN;
       }
     }
@@ -163,6 +165,8 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange }
         return;
       }
       game.cameraYaw = wrapAngle(game.cameraYaw - (event.clientX - lastX) * turnRate);
+      game.cameraPitch = Math.min(0.75, Math.max(-0.55, game.cameraPitch - (event.clientY - lastY) * turnRate));
+      lastY = event.clientY;
       lastX = event.clientX;
       lastDrag.current = game.clock;
     }
@@ -230,8 +234,12 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange }
           && game.phase === "escape"
           && game.move === "idle"
           && game.level.classRects.some((rect) => inRect(person.pos, rect));
-        group.position.set(person.pos.x, seated || classmateSeated ? -0.55 : person.id === game.active && game.crouching ? -0.25 : bob, person.pos.z);
+        const punishmentSquat = person.id === game.active && game.mode === "punishment"
+          ? -0.2 - Math.abs(Math.sin(game.punishmentClock * 5)) * 0.45
+          : 0;
+        group.position.set(person.pos.x, seated || classmateSeated ? -0.55 : person.id === game.active && game.crouching ? -0.25 : bob + punishmentSquat, person.pos.z);
         group.rotation.y = person.yaw;
+        group.visible = person.id !== game.active || game.cameraMode !== "first_person";
       }
     }
     if (bikeRef.current !== null) {
@@ -292,7 +300,7 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange }
       eye.current.lerp(eyeTarget.current, follow);
     } else {
       const walkingForward = input.forward > CAMERA_ALIGN_MIN_FORWARD && Math.abs(input.right) < input.forward;
-      if (game.mode === "play" && game.move !== "idle" && walkingForward && game.clock - lastDrag.current > DRAG_HOLD_SECONDS) {
+      if (game.cameraMode !== "first_person" && game.mode === "play" && game.move !== "idle" && walkingForward && game.clock - lastDrag.current > DRAG_HOLD_SECONDS) {
         const behind = wrapAngle(player.yaw + Math.PI - game.cameraYaw);
         game.cameraYaw = wrapAngle(game.cameraYaw + behind * (1 - Math.exp(-CAMERA_AUTO_ALIGN * dt)));
       }
@@ -304,6 +312,18 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange }
         const heading = player.yaw;
         eye.current.set(player.pos.x - Math.sin(heading) * 1.05, 1.35, player.pos.z - Math.cos(heading) * 1.05);
         aim.current.set(player.pos.x + Math.sin(heading) * 8, 1.1, player.pos.z + Math.cos(heading) * 8);
+      } else if (game.cameraMode === "first_person") {
+        const headBob = game.move !== "idle" && game.mode === "play"
+          ? Math.sin(game.clock * (game.move === "run" ? 11 : 7)) * (game.move === "run" ? 0.06 : 0.035)
+          : 0;
+        const standingHeight = game.seated ? 1.15 : game.crouching ? 0.85 : 1.65;
+        eye.current.set(player.pos.x, standingHeight + headBob, player.pos.z);
+        const headingPitch = game.cameraPitch;
+        aim.current.set(
+          player.pos.x + Math.sin(viewYaw.current) * 8,
+          eye.current.y + headingPitch * 8,
+          player.pos.z + Math.cos(viewYaw.current) * 8,
+        );
       } else {
         eye.current.set(aim.current.x + Math.sin(viewYaw.current) * CAMERA_DISTANCE * game.cameraZoom, 1.2 + (CAMERA_HEIGHT - 1.2) * game.cameraZoom, aim.current.z + Math.cos(viewYaw.current) * CAMERA_DISTANCE * game.cameraZoom);
       }

@@ -84,4 +84,4 @@ export function caughtOutcome(catchCount: number): CaughtOutcome {
 }
 
 export const SITUPS_TAPS = 20;
-export const SITUPS_SECONDS = 10;
+export const SITUPS_SECONDS = 15;
