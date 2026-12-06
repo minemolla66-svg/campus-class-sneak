@@ -45,6 +45,7 @@ export interface Barrier {
   id: string;
   rect: Rect;
   look: BarrierLook;
+  render?: boolean;
   // Blocks guard sight.
   blocksSight: boolean;
   // The barrier disappears once this flag is set.
@@ -237,7 +238,7 @@ export interface LevelDef {
 }
 
 export interface Prop {
-  kind: "tree" | "house" | "board" | "desk" | "stall" | "rickshaw" | "van" | "ladder" | "bricks" | "counter" | "bike";
+  kind: "tree" | "house" | "board" | "desk" | "stall" | "rickshaw" | "van" | "ladder" | "bricks" | "counter" | "bike" | "pillar" | "notice-board" | "lab-table" | "glass-cabinet" | "skeleton" | "beaker" | "bike-shed";
   at: Vec2;
   rot?: number;
   scale?: number;

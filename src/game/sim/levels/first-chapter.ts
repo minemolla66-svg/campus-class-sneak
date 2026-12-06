@@ -1,7 +1,16 @@
 import { r, v } from "../geometry";
-import type { LevelDef } from "../types";
+import type { HideSpot, LevelDef, Prop } from "../types";
 import { hwall } from "./helpers";
 import { level1 } from "./level1";
+import { CITY_PROTOTYPE } from "./city-prototype";
+
+const corridorPillars = [5, 11, 17, 23];
+const corridorPillarHides: Array<HideSpot> = corridorPillars.map((x, index) => ({
+  id: `pillar-${index}`,
+  kind: "pillar",
+  rect: r(x - 0.6, 5.2, x + 0.6, 7.4),
+}));
+const corridorPillarProps: Array<Prop> = corridorPillars.map((x) => ({ kind: "pillar", at: v(x, 6) }));
 
 const level2: LevelDef = {
   ...level1, num: 2, title: "টিফিনের ফাঁকে", subtitle: "দোতলার করিডোর থেকে মাঠ", minutes: 11,
@@ -21,9 +30,9 @@ const level2: LevelDef = {
     ...hwall("school-fence", 12.5, 0, 30, [[22, 24]], "fence", false),
   ],
   guards: level1.guards.filter((guard) => guard.id === "kashem" || guard.id === "aunty").map((guard) => guard.id === "kashem"
-    ? Object.assign({}, guard, { id: "porter", kind: "kashem", name: "পিওন রহিম", view: 5, fov: 75, route: [{ at: v(18, 6), wait: 12, label: "দোতলার বারান্দা", look: v(13, 8) }, { at: v(13, 8), wait: 8, label: "সিঁড়ি দেখা", look: v(13, 9.5) }, { at: v(2, 6), wait: 18, label: "করিডোর টহল" }] } satisfies Partial<typeof guard>)
+    ? Object.assign({}, guard, { id: "headmaster", kind: "jabbar", boss: true, name: "প্রধান শিক্ষক", view: 6, fov: 75, route: [{ at: v(18, 6), wait: 12, label: "দোতলার বারান্দা", look: v(13, 8) }, { at: v(13, 8), wait: 8, label: "সিঁড়ি দেখা", look: v(13, 9.5) }, { at: v(2, 6), wait: 18, label: "করিডোর টহল" }] } satisfies Partial<typeof guard>)
     : Object.assign({}, guard, { id: "aya", name: "আয়া রহিমা", route: [{ at: v(5, 6.5), wait: 18, label: "ক্লাসের সামনে", look: v(5, 3) }, { at: v(22, 6.5), wait: 16, label: "করিডোরে হাঁটা", look: v(22, 8) }] } satisfies Partial<typeof guard>)),
-  hides: [...level1.hides, { id: "crowd", kind: "crowd", rect: r(2, 8.2, 9, 10) }],
+  hides: [...level1.hides, { id: "crowd", kind: "crowd", rect: r(2, 8.2, 9, 10) }, ...corridorPillarHides],
   spawns: { rafi: v(5, 1.3), fatik: v(9, 1.3), tunu: v(6, 9.2) },
   interactables: [...level1.interactables.filter((item) => item.id !== "wall" && item.id !== "wall_back"),
     { id: "stairs", at: v(13, 7.8), label: "সিঁড়ি দিয়ে দোতলা থেকে নামো", setFlags: ["stairs_used"], climb: { a: v(13, 7.8), b: v(13, 9) }, phase: "escape", once: true },
@@ -36,7 +45,8 @@ const level2: LevelDef = {
   noises: [{ id: "fish_water", rect: r(7, 10.9, 11, 12), kind: "water", label: "মাছের দোকানের পানি" }],
   returnTime: 90, returnLabel: "টিফিন শেষ", match: { ...level1.match, target: 15, balls: 8, tunuDouble: true, marketEvent: true },
   coins: 120, starRule: "fastExit", stars: ["মাঠে পৌঁছানো", "ম্যাচ জেতা", "টিফিনের আগে বের হওয়া"], unlock: "টুনু",
-  props: [{ kind: "ladder", at: v(13, 7.8) }, { kind: "stall", at: v(9, 9.2) }, { kind: "counter", at: v(10.5, 9.2) }, { kind: "bricks", at: v(17, 10) }],
+  props: [{ kind: "ladder", at: v(13, 7.8) }, { kind: "stall", at: v(9, 9.2) }, { kind: "counter", at: v(10.5, 9.2) }, { kind: "bricks", at: v(17, 10) },
+    ...corridorPillarProps, { kind: "notice-board", at: v(4, 5.2) }],
   dialogs: { ...level1.dialogs, d1: { speaker: "fatik", text: "দোতলার করিডোরে আয়া আর পিওন টহল দিচ্ছে। সিঁড়ি দিয়ে নেমে টুনুকে নিতে হবে।", choices: [{ label: "পিওন দেখছে", next: "d2a" }, { label: "টুনু কোথায়?", next: "d2b" }] }, d2a: { speaker: "fatik", text: "সিঁড়ির আড়ালে থামো। ভিড়ের মধ্যে হাঁটো, দৌড়ালে শব্দ হবে।" }, d2b: { speaker: "fatik", text: "টুনু ক্যান্টিনের লাইনে। আগে সিঁড়ি দিয়ে নিচে নামি।" } },
 };
 
@@ -46,7 +56,7 @@ const level3: LevelDef = {
   width: 30, height: 20,
   zones: [
     { label: "ক্লাসরুম", kind: "class", rect: r(0, 0, 24, 4.5) },
-    { label: "অফিস ও সিঁড়ি", kind: "office", rect: r(0, 4.5, 24, 8) },
+    { label: "বিজ্ঞানাগার ও পেছনের সিঁড়ি", kind: "lab", rect: r(0, 4.5, 24, 8) },
     { label: "দারোয়ানের বারান্দা", kind: "gate", rect: r(0, 8, 24, 10.5) },
     { label: "প্রধান গেট", kind: "gate", rect: r(0, 10.5, 24, 12.5) },
     { label: "সাইকেল গ্যারেজ", kind: "grass", rect: r(24, 4.5, 30, 10.5) },
@@ -63,7 +73,10 @@ const level3: LevelDef = {
   escapeSteps: [...level1.escapeSteps.slice(0, 3), { text: "দারোয়ানের কাছে দৌড়াবে না — চাবি নাও", flags: ["key_taken"], target: v(18, 9.2) }, { text: "চাবি দিয়ে গেট খুলে বের হও", flags: ["gate_opened"], target: v(17, 10.3) }, { text: "রিকশাওয়ালা মামার সঙ্গে কথা বলো", flags: ["rickshaw_taken"], target: v(14, 11.7) }, ...level1.escapeSteps.slice(5)],
   dialogs: { ...level1.dialogs, d1: { speaker: "fatik", text: "দারোয়ান দুপুর একটায় ঘুমায়। আগে পেটব্যথার অভিনয় করে অফিসে যাই।", choices: [{ label: "তাহলে গেট দিয়েই?", next: "d2a" }, { label: "চাবি কোথায়?", next: "d2b" }] }, d2a: { speaker: "fatik", text: "হ্যাঁ, কিন্তু চাবি লাগবে। ঘুমন্ত হাশেম ভাইয়ের কাছে দৌড়াবি না।" }, d2b: { speaker: "fatik", text: "চাবি দারোয়ানের পাশে। পা টিপে টিপে নাও।" }, rickshaw: { speaker: "রিকশাওয়ালা", text: "কোথায় যাবে? স্কুল থেকে?", choices: [{ label: "মাঠে মামা, আজ ছুটি", toast: "মামা বললেন: ওঠো, মাঠে নামিয়ে দিই!" }, { label: "হ্যাঁ, পালাইছি", restoreCheckpoint: true, toast: "মামা স্কুলে ফিরিয়ে দিলেন!" }] } },
   coins: 150, starRule: "sleeperCalm", stars: ["মাঠে পৌঁছানো", "ম্যাচ জেতা", "দারোয়ানের ঘুম অটুট"], unlock: "দড়ি", match: { ...level1.match, target: 20, balls: 10, fatherCallBall: 4, bowlingDefend: { balls: 4, maxRuns: 5 } },
-  props: [{ kind: "rickshaw", at: v(14, 11.7) }, { kind: "van", at: v(25, 9) }, { kind: "bike", at: v(26.5, 9) }, { kind: "house", at: v(4, 9.5) }, { kind: "tree", at: v(25, 15) }],
+  props: [{ kind: "rickshaw", at: v(14, 11.7) }, { kind: "van", at: v(25, 9) }, { kind: "bike", at: v(26.5, 9) }, { kind: "house", at: v(4, 9.5) }, { kind: "tree", at: v(25, 15) },
+    { kind: "lab-table", at: v(5, 6) }, { kind: "lab-table", at: v(10, 6) },
+    { kind: "glass-cabinet", at: v(3, 5.7) }, { kind: "skeleton", at: v(16, 5.9) },
+    { kind: "beaker", at: v(5.2, 5.3) }, { kind: "beaker", at: v(10.2, 5.3) }],
 };
 
 const level4: LevelDef = {
@@ -88,7 +101,9 @@ const level4: LevelDef = {
   interactables: [...level1.interactables.filter((item) => item.id !== "wall" && item.id !== "wall_back"), { id: "tunu_out", at: v(9, 1.3), label: "টুনুকে পানি আনতে পাঠাও", setFlags: ["tunu_out"], joinChar: "tunu", once: true }, { id: "motu_out", at: v(16, 1.3), label: "বাবুকে ল্যাবের অজুহাত দাও", setFlags: ["motu_out"], joinChar: "motu", once: true }, { id: "nira_out", at: v(21, 1.3), label: "নীরাকে লাইব্রেরি পাঠাও", setFlags: ["nira_out"], joinChar: "nira", once: true }, { id: "store", at: v(5, 7), label: "বাবু স্টোররুম খুলবে", requireFlags: ["motu_out", "tunu_out", "nira_out"], setFlags: ["storeroom_used", "team_joined"], checkpoint: "চার বন্ধু একসঙ্গে", once: true }, { id: "gate_key", at: v(18, 9.2), label: "দারোয়ানের কাছ থেকে গেটের চাবি নাও", give: "key", setFlags: ["gate_key_taken"], once: true }, { id: "main_gate_unlock", at: v(22, 10.5), radius: 1.5, label: "চাবি দিয়ে প্রধান গেট খোলো", requireItem: "key", setFlags: ["main_gate_open", "wall_crossed"], climb: { a: v(22, 9.9), b: v(22, 11.1) }, checkpoint: "প্রধান গেট পার", phase: "escape" }, { id: "main_gate_return", at: v(22, 11.1), label: "প্রধান গেট দিয়ে স্কুলে ফেরো", setFlags: ["r_wall"], climb: { a: v(22, 9.9), b: v(22, 11.1) }, phase: "return" }],
   escapeSteps: [level1.escapeSteps[0] ?? { text: "ব্যাগ নাও", flags: ["has_bag"] }, { text: "টুনুকে আলাদা অজুহাত দাও", flags: ["tunu_out"], target: v(9, 1.3) }, { text: "বাবুকে ল্যাবের অজুহাত দাও", flags: ["motu_out"], target: v(16, 1.3) }, { text: "নীরাকে লাইব্রেরি পাঠাও", flags: ["nira_out"], target: v(21, 1.3) }, ...level1.escapeSteps.slice(1, 3), { text: "স্টোররুমে দলকে একত্র করো", flags: ["team_joined"], target: v(5, 7) }, { text: "দারোয়ানের কাছ থেকে প্রধান গেটের চাবি নাও", flags: ["gate_key_taken"], target: v(18, 9.2) }, { text: "চাবি দিয়ে প্রধান গেট খুলে বের হও", flags: ["main_gate_open"], target: v(22, 10.5) }, ...level1.escapeSteps.slice(5)],
   coins: 200, opponent: "মোড়ের বাঘ", starRule: "noCatch", stars: ["মাঠে পৌঁছানো", "ম্যাচ জেতা", "চারজনই পালানো"], unlock: "মোটা বাবু ও নীরা", match: { ...level1.match, opponent: "মোড়ের বাঘ", target: 25, balls: 12, switchBatsman: true, sirComingBall: 6 },
-  props: [{ kind: "stall", at: v(27, 8.5) }, { kind: "counter", at: v(29, 8.5) }, { kind: "van", at: v(25, 13) }, { kind: "house", at: v(4, 17) }],
+  props: [{ kind: "stall", at: v(27, 8.5) }, { kind: "counter", at: v(29, 8.5) }, { kind: "van", at: v(25, 13) }, { kind: "house", at: v(4, 17) },
+    { kind: "bike-shed", at: v(28, 8.2), scale: 1.25 }, { kind: "bike", at: v(27, 9) }, { kind: "bike", at: v(29, 9) },
+    { kind: "bricks", at: v(18, 9.2) }],
   dialogs: { ...level1.dialogs, d1: { speaker: "nira", text: "আজ হেডস্যার নিজে টহল দেবেন। চারজনকে আলাদা অজুহাতে বের করতে হবে।", choices: [{ label: "পরিকল্পনা কী?", next: "d2a" }, { label: "আজ বাদ?", next: "d2b" }] }, d2a: { speaker: "nira", text: "আমি ম্যাপ দেখব, বাবু স্টোররুম খুলবে। আগে সবাইকে অজুহাত দাও।" }, d2b: { speaker: "motu", text: "মোড়ের বাঘ এসেছে। চারজন মিলে পালালে স্যার কিছুই বুঝবেন না!" } },
 };
 
@@ -131,5 +146,8 @@ const level5: LevelDef = {
 export const FIRST_LEVELS: ReadonlyArray<LevelDef> = [level1, level2, level3, level4, level5];
 
 export function getLevel(num: number): LevelDef {
+  if (num === CITY_PROTOTYPE.num) {
+    return CITY_PROTOTYPE;
+  }
   return FIRST_LEVELS.find((level) => level.num === num) ?? level1;
 }

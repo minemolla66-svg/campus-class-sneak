@@ -25,7 +25,7 @@ export function ClassBunk(): ReactElement {
     if (import.meta.env.DEV) {
       const params = new URLSearchParams(window.location.search);
       const requestedLevel = Number(params.get("level"));
-      if (requestedLevel >= 1 && requestedLevel <= 5) {
+      if (requestedLevel >= 1 && requestedLevel <= 6) {
         game.loadLevel(requestedLevel);
         setLevel(requestedLevel);
       }
@@ -58,6 +58,7 @@ export function ClassBunk(): ReactElement {
         game.vehicle = game.vehicle === "bike" ? "none" : "bike";
         if (game.vehicle === "none") {
           game.cameraMode = "chase";
+          game.vehicleSpeed = 0;
         }
       }
       if (event.code === "KeyE") {
@@ -85,6 +86,7 @@ export function ClassBunk(): ReactElement {
       keys.current.clear();
       touch.current.forward = 0;
       touch.current.right = 0;
+      touch.current.brake = false;
     }
     const timer = window.setInterval(() => { setLevel(game.level.num); }, 200);
     window.addEventListener("keydown", keyDown);

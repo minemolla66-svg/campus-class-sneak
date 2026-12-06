@@ -22,3 +22,5 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+The compact modern-city sandbox is available from the in-game level picker under **Sandbox**. In development, it can also be opened with `?level=6`. Rendering selects a mobile-friendly quality preset from available device signals and adjusts it from measured frame times; a physical 6 GB RAM device should still be tested because GPU and browser performance vary.

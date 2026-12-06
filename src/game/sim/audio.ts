@@ -1,12 +1,13 @@
 import type { Move } from "./types";
 
-export type GameSound = "warning" | "caught" | "success" | "footstep" | "chalk";
+export type GameSound = "warning" | "caught" | "success" | "footstep" | "runstep" | "chalk" | "teacher" | "bat" | "crowd";
 
 interface AudioRig {
   context: AudioContext;
   master: GainNode;
   fan: GainNode;
   heartbeat: GainNode;
+  ambience: GainNode;
 }
 
 interface AudioState {
@@ -17,6 +18,7 @@ interface AudioState {
   meter: number;
   clock: number;
   teacherWriting: boolean;
+  teacherWarning: boolean;
   guardsWalking: boolean;
 }
 
@@ -24,6 +26,7 @@ let rig: AudioRig | null = null;
 let nextFootstep = 0;
 let nextChalk = 0;
 let previousMode = "";
+let previousTeacherWarning = false;
 
 function getRig(): AudioRig | null {
   if (globalThis.document === undefined) {
@@ -48,6 +51,20 @@ function getRig(): AudioRig | null {
   fanTone.frequency.value = 54;
   fanTone.connect(fan);
   fanTone.start();
+  const ambience = context.createGain();
+  ambience.gain.value = 0;
+  ambience.connect(master);
+  [185, 231, 278].forEach((frequency, index) => {
+    const voice = context.createOscillator();
+    const voiceGain = context.createGain();
+    voice.type = "sine";
+    voice.frequency.value = frequency;
+    voice.detune.value = (index - 1) * 7;
+    voiceGain.gain.value = 0.3;
+    voice.connect(voiceGain);
+    voiceGain.connect(ambience);
+    voice.start();
+  });
   const heartbeat = context.createGain();
   heartbeat.gain.value = 0;
   heartbeat.connect(master);
@@ -63,7 +80,7 @@ function getRig(): AudioRig | null {
   pulse.connect(pulseDepth);
   pulseDepth.connect(heartbeat.gain);
   pulse.start();
-  rig = { context, master, fan, heartbeat };
+  rig = { context, master, fan, heartbeat, ambience };
   return rig;
 }
 
@@ -77,23 +94,43 @@ function tone(
     caught: 150,
     success: 880,
     footstep: 90,
+    runstep: 72,
     chalk: 1300,
+    teacher: 265,
+    bat: 210,
+    crowd: 480,
   };
-  const notes = sound === "success" ? [523, 659, 784, 1046] : [frequency[sound]];
-  const duration = sound === "success" ? 0.5 : sound === "chalk" ? 0.06 : 0.22;
+  const notes = sound === "success" ? [523, 659, 784, 1046]
+    : sound === "teacher" ? [265, 310, 245]
+      : sound === "bat" ? [210, 510]
+        : sound === "crowd" ? [392, 523, 659, 784]
+          : [frequency[sound]];
+  const duration = sound === "success" || sound === "crowd" ? 0.5 : sound === "chalk" ? 0.06 : sound === "bat" ? 0.14 : 0.22;
   notes.forEach((note, index) => {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     const start = context.currentTime + index * 0.1;
-    oscillator.type = sound === "caught" ? "sawtooth" : sound === "chalk" ? "square" : "sine";
+    oscillator.type = sound === "caught" || sound === "teacher" ? "sawtooth" : sound === "chalk" || sound === "bat" ? "square" : "sine";
     oscillator.frequency.value = note;
-    gain.gain.setValueAtTime(sound === "footstep" ? 0.025 : 0.08, start);
+    gain.gain.setValueAtTime(sound === "footstep" ? 0.025 : sound === "runstep" ? 0.055 : sound === "teacher" ? 0.035 : sound === "crowd" ? 0.045 : 0.08, start);
     gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
     oscillator.connect(gain);
     gain.connect(destination);
     oscillator.start(start);
     oscillator.stop(start + duration);
   });
+}
+
+function speakTeacherLine(text: string): void {
+  if (globalThis.speechSynthesis === undefined) {
+    return;
+  }
+  globalThis.speechSynthesis.cancel();
+  const line = new SpeechSynthesisUtterance(text);
+  line.lang = "bn-BD";
+  line.rate = 1.05;
+  line.volume = 0.45;
+  globalThis.speechSynthesis.speak(line);
 }
 
 export function unlockGameAudio(): void {
@@ -120,10 +157,12 @@ export function updateGameAudio(state: AudioState): void {
   }
   const active = state.mode === "play" || state.mode === "dialog" || state.mode === "planning";
   const fanLevel = state.level === 1 && active ? 0.08 : 0;
+  const ambienceLevel = state.level === 1 && active ? 0.035 : 0;
   const heartLevel = state.mode === "play" && state.meter >= 50
     ? Math.min(0.08, 0.015 + (state.meter - 50) * 0.0013)
     : 0;
   audio.fan.gain.setTargetAtTime(fanLevel, audio.context.currentTime, 0.25);
+  audio.ambience.gain.setTargetAtTime(ambienceLevel, audio.context.currentTime, 0.4);
   audio.heartbeat.gain.setTargetAtTime(heartLevel, audio.context.currentTime, 0.12);
   if (state.mode === "failed" && previousMode !== "failed") {
     tone("caught", audio.context, audio.master);
@@ -132,19 +171,25 @@ export function updateGameAudio(state: AudioState): void {
     tone("chalk", audio.context, audio.master);
     nextChalk = state.clock + 4.5;
   }
+  if (state.level === 1 && state.phase === "escape" && state.mode === "play" && state.teacherWarning && !previousTeacherWarning) {
+    tone("teacher", audio.context, audio.master);
+    speakTeacherLine("স্যার ঘুরছেন! দ্রুত বেঞ্চে বসো।");
+  }
   if (
     state.mode === "play"
     && (state.move === "walk" || state.move === "run" || state.guardsWalking)
     && state.clock >= nextFootstep
   ) {
-    tone("footstep", audio.context, audio.master);
+    tone(state.move === "run" ? "runstep" : "footstep", audio.context, audio.master);
     nextFootstep = state.clock + (state.move === "run" || state.guardsWalking ? 0.3 : 0.48);
   }
   previousMode = state.mode;
+  previousTeacherWarning = state.teacherWarning;
 }
 
 export function resetGameAudio(): void {
   nextFootstep = 0;
   nextChalk = 0;
   previousMode = "";
+  previousTeacherWarning = false;
 }

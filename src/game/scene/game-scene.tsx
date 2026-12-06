@@ -1,7 +1,7 @@
 import { ClassroomExtras } from "./classroom-extras";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer, Sky, useGLTF } from "@react-three/drei";
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BoxGeometry, MeshStandardMaterial, Object3D, Vector3 } from "three";
 import type { BufferGeometry, DirectionalLight, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial } from "three";
 import type { ReactElement, RefObject } from "react";
@@ -19,6 +19,9 @@ import { SceneLabel } from "./label";
 import { Forest } from "./tree";
 import { surfaceTexture } from "./textures";
 import type { ScenePalette } from "./palette";
+import { CityEnvironment, CityPedestrian } from "./city-environment";
+import { adjustQuality, initialQuality, RENDER_QUALITY } from "./quality";
+import type { QualityTier } from "./quality";
 
 interface SceneProps {
   game: BunkGame;
@@ -26,6 +29,11 @@ interface SceneProps {
   touch: RefObject<GameInput>;
   palette: ScenePalette;
   wrapper: RefObject<HTMLDivElement | null>;
+}
+
+interface WorldProps extends SceneProps {
+  quality: QualityTier;
+  onQualityChange: (quality: QualityTier) => void;
 }
 
 type ConeMesh = Mesh<BufferGeometry, MeshBasicMaterial>;
@@ -51,7 +59,7 @@ const FIELDER_POSITIONS: ReadonlyArray<[number, number]> = [[12, 15.6], [18, 14.
 const CAMERA_DISTANCE = 6.2;
 const CAMERA_HEIGHT = 3.6;
 const ZOOM_MIN = 0.4;
-const ZOOM_MAX = 1.8;
+const ZOOM_MAX = 2.2;
 function clampZoom(value: number): number { return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value)); }
 const CAMERA_LOOK_HEIGHT = 1.1;
 const CAMERA_FOLLOW = 10;
@@ -67,14 +75,17 @@ function wrapAngle(angle: number): number {
 }
 
 export function GameScene(props: SceneProps): ReactElement {
+  const [quality, setQuality] = useState(initialQuality);
+  const settings = RENDER_QUALITY[quality];
+  const fieldOfView = props.game.level.num === 6 ? 66 : 55;
   return (
-    <Canvas shadows dpr={[1, 1.5]} camera={{ position: [10, 3, 6], fov: 55, near: 0.1, far: 500 }} gl={{ antialias: false, alpha: false, powerPreference: "high-performance" }}>
-      <World {...props} />
+    <Canvas shadows={settings.shadows} dpr={settings.dpr} camera={{ position: [10, 3, 6], fov: fieldOfView, near: 0.1, far: 500 }} gl={{ antialias: false, alpha: false, powerPreference: "high-performance" }}>
+      <World {...props} quality={quality} onQualityChange={setQuality} />
     </Canvas>
   );
 }
 
-function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElement {
+function World({ game, keys, touch, palette, wrapper, quality, onQualityChange }: WorldProps): ReactElement {
   const actors = useRef(new Map<string, Group>());
   const cones = useRef(new Map<string, ConeMesh>());
   const barrierRefs = useRef(new Map<string, Group>());
@@ -90,6 +101,8 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
   const sun = useRef<DirectionalLight>(null);
   const lastDrag = useRef(-10);
   const viewYaw = useRef(game.cameraYaw);
+  const qualityWindow = useRef({ elapsed: 0, averageFrame: 1 / 60, frames: 0 });
+  const qualitySettings = RENDER_QUALITY[quality];
   const grass = useMemo(() => surfaceTexture(palette.grass, palette.grassLight, "grass"), [palette]);
   const floor = useMemo(() => surfaceTexture(palette.floor, palette.floorLine, "floor"), [palette]);
   const wood = useMemo(() => surfaceTexture(palette.wood, palette.pitch, "wood"), [palette]);
@@ -99,6 +112,11 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
     floor.dispose();
     wood.dispose();
   }, [grass, floor, wood]);
+  useEffect(() => {
+    if (game.level.num === 6) {
+      loaded.current = true;
+    }
+  }, [game.level.num]);
 
   useEffect(() => {
     const node = wrapper.current;
@@ -173,8 +191,21 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
 
   useFrame((state, frameDelta) => {
     const dt = Math.min(frameDelta, 0.05);
+    if (frameDelta > 0 && frameDelta < 0.2) {
+      qualityWindow.current.averageFrame += (frameDelta - qualityWindow.current.averageFrame) * 0.08;
+      qualityWindow.current.elapsed += frameDelta;
+      qualityWindow.current.frames += 1;
+      if (qualityWindow.current.elapsed >= 6 && qualityWindow.current.frames >= 30) {
+        const nextQuality = adjustQuality(quality, qualityWindow.current.averageFrame);
+        if (nextQuality !== quality) {
+          onQualityChange(nextQuality);
+        }
+        qualityWindow.current.elapsed = 0;
+        qualityWindow.current.frames = 0;
+      }
+    }
     const keyboard = keyboardInput(keys.current);
-    const input = { forward: Math.max(-1, Math.min(1, keyboard.forward + touch.current.forward)), right: Math.max(-1, Math.min(1, keyboard.right + touch.current.right)), run: keyboard.run || touch.current.run };
+    const input = { forward: Math.max(-1, Math.min(1, keyboard.forward + touch.current.forward)), right: Math.max(-1, Math.min(1, keyboard.right + touch.current.right)), run: keyboard.run || touch.current.run, brake: keyboard.brake === true || touch.current.brake === true };
     game.step(input, dt);
     const matchX = game.level.matchSpot.x;
     const matchZ = game.level.matchSpot.z;
@@ -186,6 +217,7 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
       meter: Math.max(game.teacherPenalty, ...game.guards.map((guard) => guard.meter)),
       clock: game.clock,
       teacherWriting: !game.teacherWarning && !game.teacherWatching,
+      teacherWarning: game.teacherWarning,
       guardsWalking: game.guards.some((guard) => guard.wait <= 0 && !guard.away),
     });
     for (const person of game.party) {
@@ -292,17 +324,17 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
   return (
     <>
       <color attach="background" args={[palette.sky]} />
-      <fog attach="fog" args={[palette.sky, 22, 75]} />
+      <fog attach="fog" args={[palette.sky, 22, game.level.num === 6 ? qualitySettings.fogFar : 75]} />
       <Sky distance={400} sunPosition={[-40, 30, 20]} turbidity={6} rayleigh={1.4} mieCoefficient={0.006} mieDirectionalG={0.85} />
       <ambientLight intensity={0.35} />
       <hemisphereLight args={[palette.sky, palette.grass, 0.9]} />
-      <directionalLight ref={sun} position={[-8, 18, 4]} intensity={2.6} color="#fff1d6" castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-14} shadow-camera-right={14} shadow-camera-top={14} shadow-camera-bottom={-14} shadow-camera-far={60} shadow-bias={-0.0004} shadow-normalBias={0.02} />
-      <Environment resolution={64}>
+      <directionalLight ref={sun} position={[-8, 18, 4]} intensity={2.6} color="#fff1d6" castShadow={qualitySettings.shadows} shadow-mapSize={[qualitySettings.shadowMapSize, qualitySettings.shadowMapSize]} shadow-camera-left={-14} shadow-camera-right={14} shadow-camera-top={14} shadow-camera-bottom={-14} shadow-camera-far={60} shadow-bias={-0.0004} shadow-normalBias={0.02} />
+      <Environment resolution={qualitySettings.environmentResolution}>
         <Lightformer intensity={1.5} position={[0, 10, 0]} rotation-x={Math.PI / 2} scale={[30, 30, 1]} />
         <Lightformer intensity={1} color={palette.sky} position={[-15, 5, 0]} rotation-y={Math.PI / 2} scale={[15, 15, 1]} />
       </Environment>
       <mesh position={[game.level.width / 2, -0.36, game.level.height / 2]} rotation-x={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[240, 240]} />
+        <planeGeometry args={[game.level.width + 40, game.level.height + 40]} />
         <meshStandardMaterial color={palette.grass} roughness={1} />
       </mesh>
       <mesh position={[game.level.width / 2, -0.35, game.level.height / 2]} receiveShadow>
@@ -329,7 +361,8 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
           </mesh>
         );
       })}
-      {game.level.barriers.map((barrier) => barrier.look === "door"
+      {game.level.num === 6 && <CityEnvironment palette={palette} quality={quality} />}
+      {game.level.barriers.filter((barrier) => barrier.render !== false).map((barrier) => barrier.look === "door"
         ? <Door key={barrier.id} barrier={barrier} palette={palette} hingeRef={(node) => { if (node === null) { barrierRefs.current.delete(barrier.id); } else { barrierRefs.current.set(barrier.id, node); } }} />
         : <group key={barrier.id} ref={(node) => { if (node !== null) { barrierRefs.current.set(barrier.id, node); } }}><Wall barrier={barrier} palette={palette} /></group>)}
       {game.level.num === 1 && <>
@@ -345,7 +378,7 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
       {game.level.hides.map((spot) => {
         const center = rectCenter(spot.rect);
         return <group key={spot.id} position={[center.x, 0, center.z]}>
-          {spot.kind === "shadow" ? <mesh rotation-x={-Math.PI / 2} position-y={0.015}><planeGeometry args={[spot.rect.x1 - spot.rect.x0, spot.rect.z1 - spot.rect.z0]} /><meshStandardMaterial color={palette.ink} transparent opacity={0.25} /></mesh> : <>
+          {spot.kind === "shadow" ? <mesh rotation-x={-Math.PI / 2} position-y={0.015}><planeGeometry args={[spot.rect.x1 - spot.rect.x0, spot.rect.z1 - spot.rect.z0]} /><meshStandardMaterial color={palette.ink} transparent opacity={0.25} /></mesh> : spot.kind === "pillar" ? null : <>
             <mesh position={[-0.35, 0.25, 0]} castShadow><sphereGeometry args={[0.55, 8, 6]} /><meshStandardMaterial color={palette.grass} flatShading /></mesh>
             <mesh position={[0.25, 0.35, 0.12]} castShadow><sphereGeometry args={[0.65, 8, 6]} /><meshStandardMaterial color={palette.grassLight} flatShading /></mesh>
           </>}
@@ -366,8 +399,8 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
         ? TREE_LAYOUT
         : (game.level.props ?? []).filter((prop) => prop.kind === "tree").map((prop, index) => ({ x: prop.at.x, z: prop.at.z, seed: index * 37 + 3, height: 3.2 + (index % 3) * 0.6 }))} palette={palette} />
       <Suspense fallback={null}>
-        <Loaded onLoad={() => { loaded.current = true; }} />
-        {FIELDER_POSITIONS.map(([x, z], index) => {
+        {game.level.num !== 6 && <Loaded onLoad={() => { loaded.current = true; }} />}
+        {game.level.num !== 6 && FIELDER_POSITIONS.map(([x, z], index) => {
           const model = FIELDER_MODELS[index];
           if (model === undefined) {
             return null;
@@ -375,19 +408,22 @@ function World({ game, keys, touch, palette, wrapper }: SceneProps): ReactElemen
           return <group key={`fielder-${index}`} position={[x + game.level.matchSpot.x - 11, 0, z + game.level.matchSpot.z - 14.2]} rotation-y={Math.PI}><AnimatedPerson url={model} height={1.45} getPose={() => "idle"} /></group>;
         })}
         {game.party.map((person) => <group key={person.id} ref={(node) => { if (node !== null) { actors.current.set(person.id, node); } }} position={[person.pos.x, 0, person.pos.z]}>
-          <AnimatedPerson url={FRIEND_MODELS[person.id]} height={1.45} getPose={() => {
-            if (game.mode !== "play") {
-              return "idle";
-            }
-            if (person.id === game.active) {
-              return game.move === "run" ? "run" : game.move === "walk" || game.move === "crouch" ? "walk" : "idle";
-            }
-            return dist(person.pos, game.player().pos) > 1.2 ? "walk" : "idle";
-          }} />
+          {game.level.num === 6
+            ? <CityPedestrian color="#328c86" />
+            : <AnimatedPerson url={FRIEND_MODELS[person.id]} height={1.45} getPose={() => {
+              if (game.mode !== "play") {
+                return "idle";
+              }
+              if (person.id === game.active) {
+                return game.move === "run" ? "run" : game.move === "walk" || game.move === "crouch" ? "walk" : "idle";
+              }
+              return dist(person.pos, game.player().pos) > 1.2 ? "walk" : "idle";
+            }} />}
           <SceneLabel text={person.id === "rafi" ? "রাফি" : person.id === "fatik" ? "ফটিক" : person.id === "tunu" ? "টুনু" : person.id === "motu" ? "বাবু" : "নীরা"} background={person.id === "rafi" ? palette.teal : palette.paper} foreground={person.id === "rafi" ? palette.paper : palette.ink} />
         </group>)}
         {game.guards.map((guard) => <group key={guard.def.id} ref={(node) => { if (node !== null) { actors.current.set(guard.def.id, node); } }}>
           {guard.def.kind === "cctv" ? <SecurityCamera palette={palette} /> : <AnimatedPerson url={GUARD_MODELS[guard.def.kind]} height={guard.def.boss === true || guard.def.kind === "sir" ? 1.7 : 1.6} getPose={() => alertLevel(guard.meter) === "red" ? "run" : guard.wait > 0 ? "idle" : "walk"} />}
+          {game.level.num === 2 && guard.def.id === "aya" && <mesh position={[0.35, 0.6, 0.15]} rotation-z={-0.5} castShadow><cylinderGeometry args={[0.035, 0.045, 1.1, 6]} /><meshStandardMaterial color={palette.wood} /></mesh>}
           <SceneLabel text={guard.def.name} background={palette.paper} foreground={palette.ink} y={1.8} />
           <SightCone guard={guard.def} palette={palette} coneRef={(node) => { if (node !== null) { cones.current.set(guard.def.id, node); } }} />
         </group>)}
@@ -436,6 +472,34 @@ function EnvironmentProp({ prop, palette }: { prop: Prop; palette: ScenePalette 
     </>}
     {prop.kind === "bricks" && Array.from({ length: 5 }, (_, index) => <mesh key={index} position={[(index % 2) * 0.45, 0.18 + Math.floor(index / 2) * 0.36, 0]} castShadow><boxGeometry args={[0.75, 0.32, 0.45]} /><meshStandardMaterial color={palette.red} /></mesh>)}
     {prop.kind === "bike" && <BicycleModel palette={palette} />}
+    {prop.kind === "pillar" && <mesh position-y={1.35} castShadow receiveShadow><cylinderGeometry args={[0.28, 0.32, 2.7, 8]} /><meshStandardMaterial color={palette.wallTop} roughness={0.78} /></mesh>}
+    {prop.kind === "notice-board" && <>
+      <mesh position={[0, 1.35, 0]} castShadow><boxGeometry args={[2.1, 1.2, 0.14]} /><meshStandardMaterial color={palette.wood} /></mesh>
+      <mesh position={[0, 1.35, 0.09]}><boxGeometry args={[1.82, 0.92, 0.04]} /><meshStandardMaterial color={palette.paper} /></mesh>
+    </>}
+    {prop.kind === "lab-table" && <>
+      <mesh position-y={1.05} castShadow><boxGeometry args={[2.1, 0.14, 1.15]} /><meshStandardMaterial color={palette.wood} /></mesh>
+      {[-0.86, 0.86].flatMap((x) => [-0.42, 0.42].map((z) => <mesh key={`${x}-${z}`} position={[x, 0.5, z]} castShadow><boxGeometry args={[0.12, 1, 0.12]} /><meshStandardMaterial color={palette.ink} /></mesh>))}
+    </>}
+    {prop.kind === "glass-cabinet" && <>
+      <mesh position-y={1.1} castShadow><boxGeometry args={[1.25, 2.2, 0.72]} /><meshStandardMaterial color={palette.sky} transparent opacity={0.22} depthWrite={false} /></mesh>
+      <mesh position={[0, 2.22, 0]}><boxGeometry args={[1.36, 0.12, 0.82]} /><meshStandardMaterial color={palette.wood} /></mesh>
+      {[-0.6, 0.6].flatMap((x) => [-0.34, 0.34].map((z) => <mesh key={`${x}-${z}`} position={[x, 1.1, z]}><boxGeometry args={[0.07, 2.2, 0.07]} /><meshStandardMaterial color={palette.wood} /></mesh>))}
+    </>}
+    {prop.kind === "skeleton" && <>
+      <mesh position-y={1.35}><sphereGeometry args={[0.24, 8, 8]} /><meshStandardMaterial color="#e8e1cf" /></mesh>
+      <mesh position-y={0.82}><cylinderGeometry args={[0.08, 0.12, 0.85, 6]} /><meshStandardMaterial color="#e8e1cf" /></mesh>
+      {[-0.38, 0.38].map((x) => <mesh key={x} position={[x, 0.9, 0]} rotation-z={x > 0 ? -0.5 : 0.5}><cylinderGeometry args={[0.045, 0.045, 0.82, 6]} /><meshStandardMaterial color="#e8e1cf" /></mesh>)}
+      {[-0.18, 0.18].map((x) => <mesh key={x} position={[x, 0.25, 0]} rotation-z={x > 0 ? -0.2 : 0.2}><cylinderGeometry args={[0.05, 0.05, 0.65, 6]} /><meshStandardMaterial color="#e8e1cf" /></mesh>)}
+    </>}
+    {prop.kind === "beaker" && <>
+      <mesh position-y={0.27}><cylinderGeometry args={[0.22, 0.16, 0.5, 8, 1, true]} /><meshStandardMaterial color={palette.sky} transparent opacity={0.5} side={2} /></mesh>
+      <mesh position-y={0.18}><cylinderGeometry args={[0.15, 0.15, 0.18, 8]} /><meshStandardMaterial color={palette.green} transparent opacity={0.8} /></mesh>
+    </>}
+    {prop.kind === "bike-shed" && <>
+      <mesh position-y={2.2} castShadow><boxGeometry args={[5, 0.18, 3.2]} /><meshStandardMaterial color={palette.wallTop} roughness={0.7} /></mesh>
+      {[-2.35, 2.35].flatMap((x) => [-1.4, 1.4].map((z) => <mesh key={`${x}-${z}`} position={[x, 1.1, z]} castShadow><boxGeometry args={[0.1, 2.2, 0.1]} /><meshStandardMaterial color={palette.ink} /></mesh>))}
+    </>}
   </group>;
 }
 
