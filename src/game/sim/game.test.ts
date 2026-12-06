@@ -4,6 +4,19 @@ import { FIRST_LEVELS } from "./levels/first-chapter";
 import { CITY_BUILDINGS, CITY_PROTOTYPE } from "./levels/city-prototype";
 
 describe("playable story", () => {
+  it("lets joystick input move Rafi out of the starting bench without overlapping a bench", () => {
+    const game = new BunkGame();
+    game.mode = "play";
+    game.cameraYaw = 0;
+    const start = { ...game.player().pos };
+    for (let frame = 0; frame < 30; frame += 1) {
+      game.step({ forward: 0, right: 0.7, run: false }, 1 / 60);
+    }
+    expect(game.seated).toBe(false);
+    expect(game.player().pos.x).toBeGreaterThan(start.x + 0.2);
+    expect(game.player().pos.z).toBeCloseTo(start.z);
+    expect(game.stats.catches).toBe(0);
+  });
   it("starts Rafi seated and gives each level a distinct map footprint", () => {
     const game = new BunkGame();
     const mapFootprints = new Set(FIRST_LEVELS.map((level) => `${level.width}x${level.height}:${level.zones.map((zone) => zone.kind).join(",")}`));

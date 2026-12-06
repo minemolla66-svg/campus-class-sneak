@@ -41,7 +41,7 @@ export function benches(id: string, zs: Array<number>, segments: Array<[number, 
   const out: Array<Barrier> = [];
   zs.forEach((z, i) => {
     segments.forEach(([a, b], j) => {
-      out.push({ id: `${id}-${i}-${j}`, rect: r(a, z, b, z + 0.35), look: "bench", blocksSight: false });
+      out.push({ id: `${id}-${i}-${j}`, rect: r(a, z, b, z + 0.25), look: "bench", blocksSight: false });
     });
   });
   return out;

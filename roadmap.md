@@ -1,5 +1,11 @@
 # Class Bunk playable preview
 
+## Walking controls fix
+
+- [x] Show the joystick at every screen size without overlapping the suspicion meter.
+- [x] Reduce bench collision depth so Rafi can leave his starting seat and walk along the row.
+- [x] Verify mouse and simulated-touch joystick movement at 1008×863 and 390×844; pass lint and 27 movement/story tests.
+
 - [x] Replace the blank home screen with a playable 3D school scene.
 - [x] Connect movement, hiding, patrols, excuses, interactions and checkpoints.
 - [x] Connect highlight cricket, return-to-class, punishment and rewards.
