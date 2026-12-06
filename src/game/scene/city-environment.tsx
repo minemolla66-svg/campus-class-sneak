@@ -7,6 +7,9 @@ import { AnimatedPerson } from "./person";
 import { Model } from "./model";
 import type { CityBuildingPlacement } from "../sim/levels/city-prototype";
 import { CITY_BUILDINGS } from "../sim/levels/city-prototype";
+import { CITY_CHUNK_SIZE, getNearbyCityChunks } from "../sim/city/chunk-grid";
+import type { CityChunk } from "../sim/city/chunk-grid";
+import type { Vec2 } from "../sim/types";
 import type { QualityTier } from "./quality";
 import type { ScenePalette } from "./palette";
 import { SceneLabel } from "./label";
@@ -27,9 +30,57 @@ const PEDESTRIANS = [
 interface CityEnvironmentProps {
   palette: ScenePalette;
   quality: QualityTier;
+  playerPosition: Vec2;
 }
 
-export function CityEnvironment({ palette, quality }: CityEnvironmentProps): ReactElement {
+function CityChunkStreamer({ playerPosition, quality }: { playerPosition: Vec2; quality: QualityTier }): ReactElement {
+  const radius = quality === "low" ? 0 : quality === "medium" ? 1 : 2;
+  const chunks = getNearbyCityChunks(playerPosition, radius);
+  return <group>
+    {chunks.map((chunk) => <CityChunkWorld key={`${chunk.gridX}-${chunk.gridZ}`} chunk={chunk} quality={quality} />)}
+  </group>;
+}
+
+function CityChunkWorld({ chunk, quality }: { chunk: CityChunk; quality: QualityTier }): ReactElement {
+  const originX = chunk.gridX * CITY_CHUNK_SIZE;
+  const originZ = chunk.gridZ * CITY_CHUNK_SIZE;
+  const road = chunk.kind === "intersection" || chunk.kind === "highway" || chunk.kind === "bridge";
+  const water = chunk.kind === "river" || chunk.kind === "pond";
+  const green = chunk.kind === "park" || chunk.kind === "field" || chunk.kind === "farmland" || chunk.kind === "cricket";
+  const groundColor = water ? "#5f9dab" : road ? "#5d6468" : green ? "#7e9e69" : "#aeb09f";
+  const buildingCount = quality === "low" ? 2 : quality === "medium" ? 4 : 6;
+  return <group position={[originX, 0, originZ]}>
+    <mesh position={[CITY_CHUNK_SIZE / 2, -0.03, CITY_CHUNK_SIZE / 2]} receiveShadow>
+      <boxGeometry args={[CITY_CHUNK_SIZE, 0.06, CITY_CHUNK_SIZE]} />
+      <meshStandardMaterial color={groundColor} roughness={0.92} />
+    </mesh>
+    {road && <mesh position={[CITY_CHUNK_SIZE / 2, 0.01, CITY_CHUNK_SIZE / 2]} receiveShadow>
+      <boxGeometry args={[CITY_CHUNK_SIZE, 0.02, 12]} />
+      <meshStandardMaterial color="#4e5558" roughness={0.88} />
+    </mesh>}
+    {road && Array.from({ length: 6 }, (_laneIndex, index) => <mesh key={`road-line-${index}`} position={[index * 10 + 5, 0.025, CITY_CHUNK_SIZE / 2]} rotation-x={-Math.PI / 2}>
+      <planeGeometry args={[5, 0.18]} />
+      <meshBasicMaterial color="#ddd3ad" />
+    </mesh>)}
+    {quality !== "low" && Array.from({ length: buildingCount }, (_buildingIndex, index) => {
+      const x = 8 + (index % 3) * 21;
+      const z = 10 + Math.floor(index / 3) * 26;
+      return <group key={`chunk-building-${index}`} position={[x, 0, z]}>
+        <mesh position-y={2.4} castShadow receiveShadow>
+          <boxGeometry args={[10, 4.8, 8]} />
+          <meshStandardMaterial color={index % 2 === 0 ? "#cbd0cc" : "#d9cbb9"} roughness={0.82} />
+        </mesh>
+        {[-3, 3].map((offset) => <mesh key={offset} position={[offset, 2.5, 4.04]}>
+          <boxGeometry args={[2.4, 1.8, 0.08]} />
+          <meshStandardMaterial color="#91adb6" metalness={0.12} roughness={0.28} />
+        </mesh>)}
+      </group>;
+    })}
+    {quality !== "low" && chunk.kind === "school" && <SceneLabel text={chunk.label} background="#406876" foreground="#ffffff" y={6.2} />}
+  </group>;
+}
+
+export function CityEnvironment({ palette, quality, playerPosition }: CityEnvironmentProps): ReactElement {
   const cars = useRef<Array<Group | null>>([]);
   const pedestrians = useRef<Array<Group | null>>([]);
   const pedestrianCount = quality === "low" ? 1 : quality === "medium" ? 2 : 3;
@@ -58,6 +109,7 @@ export function CityEnvironment({ palette, quality }: CityEnvironmentProps): Rea
   });
 
   return <group>
+    <CityChunkStreamer playerPosition={playerPosition} quality={quality} />
     <CityRoads palette={palette} />
     {CITY_BUILDINGS.map((building) => <CityBuilding key={building.id} building={building} />)}
     {TRAFFIC.slice(0, trafficCount).map((car, index) => <group key={`traffic-${index}`} ref={(node) => { cars.current[index] = node; }}>

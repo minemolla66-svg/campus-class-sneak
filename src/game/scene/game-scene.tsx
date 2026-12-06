@@ -361,7 +361,7 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange }
           </mesh>
         );
       })}
-      {game.level.num === 6 && <CityEnvironment palette={palette} quality={quality} />}
+      {game.level.num === 6 && <CityEnvironment palette={palette} quality={quality} playerPosition={game.player().pos} />}
       {game.level.barriers.filter((barrier) => barrier.render !== false).map((barrier) => barrier.look === "door"
         ? <Door key={barrier.id} barrier={barrier} palette={palette} hingeRef={(node) => { if (node === null) { barrierRefs.current.delete(barrier.id); } else { barrierRefs.current.set(barrier.id, node); } }} />
         : <group key={barrier.id} ref={(node) => { if (node !== null) { barrierRefs.current.set(barrier.id, node); } }}><Wall barrier={barrier} palette={palette} /></group>)}
