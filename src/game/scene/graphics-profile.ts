@@ -48,7 +48,7 @@ export function getAutoGraphicsProfile(): AutoGraphicsProfile {
     };
   }
 
-  const deviceMemory = "deviceMemory" in navigator ? Number(navigator.deviceMemory) : null;
+  const deviceMemory = "deviceMemory" in navigator ? navigator.deviceMemory : null;
   const capabilities: GraphicsCapabilities = {
     deviceMemoryGb: deviceMemory,
     hardwareConcurrency: navigator.hardwareConcurrency ?? 4,
