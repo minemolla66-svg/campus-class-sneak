@@ -55,6 +55,9 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
   const meter = Math.max(game.teacherPenalty, ...game.guards.map((guard) => guard.meter));
   const alert = alertLevel(meter);
   const nearest = game.nearest();
+  const interactionLabel = nearest?.seat === true && game.level.num === 1 && game.phase === "escape" && game.seated
+    ? "বেঞ্চ থেকে ওঠো"
+    : nearest?.label ?? "কাজ করো";
   const actionsVisible = game.mode === "play" && !game.paused;
   const dialog = game.level.dialogs[game.dialogId];
   const cricket = game.cricket;
@@ -81,7 +84,7 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
       {actionsVisible && game.level.num === 1 && game.player().pos.z < 4.5 && game.phase === "escape" && <div className={`teacher-status ${game.teacherWatching || game.teacherWarning ? "watching" : ""}`}>{game.teacherWatching ? "স্যার তাকাচ্ছেন — থামো!" : game.teacherWarning ? "স্যার ঘুরছেন! দ্রুত বেঞ্চে বসো!" : "স্যার বোর্ডে লিখছেন"}</div>}
 
       {actionsVisible && <>
-        {nearest !== null && <div className="interact-label"><Button onClick={() => { game.interact(); }}><Hand />{nearest.label}</Button></div>}
+        {nearest !== null && <div className="interact-label"><Button onClick={() => { game.interact(); }}><Hand />{interactionLabel}</Button></div>}
         <div className="game-toolbar">
           {game.level.num !== CITY_PROTOTYPE.num && <div className={`suspicion-hud alert-${alert}`}><div className="label"><span><Eye size={12} /> সন্দেহ মিটার</span><strong>{ALERT_LABEL[alert]} · {bangla(Math.round(meter))}%</strong></div><div className="suspicion-track"><progress max={100} value={meter} aria-label="সন্দেহ মিটার" /></div></div>}
           <Joystick touch={touch} />
@@ -93,7 +96,7 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
             {game.inventory.has("stone") && <Button variant="secondary" title="ঢিল ছোড়ো" aria-label="ঢিল ছোড়ো" onClick={() => { game.useItem("stone"); }}>🪨</Button>}
             {game.inventory.has("chocolate") && <Button variant="secondary" title="চকলেট দাও" aria-label="চকলেট দাও" onClick={() => { game.useItem("chocolate"); }}>🍬</Button>}
             <Button variant={game.crouching ? "default" : "secondary"} title="লুকাও" aria-label="লুকাও বা হাঁটো" aria-pressed={game.crouching} onClick={() => { game.crouching = !game.crouching; }}>{game.crouching ? <EyeOff /> : <Eye />}</Button>
-            <Button variant="default" title={nearest?.label ?? "কাজ করো"} aria-label="কাজ করো" onClick={() => { game.interact(); }}><Hand /></Button>
+            <Button variant="default" title={interactionLabel} aria-label={interactionLabel} onClick={() => { game.interact(); }}><Hand /></Button>
           </div>
         </div>
       </>}

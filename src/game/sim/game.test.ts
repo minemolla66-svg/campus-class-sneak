@@ -34,23 +34,48 @@ describe("playable story", () => {
     game.inventory.add("key");
     expect(game.nearest()?.id).toBe("main_gate_unlock");
   });
-  it("only lets Rafi leave the bench while the teacher is writing", () => {
+  it("lets Rafi leave the bench while the teacher is writing, but not while turning", () => {
     const game = new BunkGame();
     game.mode = "play";
     game.clock = 12.5;
     game.step({ forward: 1, right: 0, run: false }, 0.05);
-    expect(game.mode).toBe("punishment");
+    expect(game.teacherWarning).toBe(true);
+    expect(game.seated).toBe(true);
+    expect(game.mode).toBe("play");
+    game.clock = 0;
+    game.step({ forward: 1, right: 0, run: false }, 0.05);
+    expect(game.seated).toBe(false);
   });
-  it("warns before the teacher turns and catches a student who has not sat down", () => {
+  it("warns for 1.5 seconds and catches a standing student in under 1.5 seconds", () => {
     const game = new BunkGame();
     game.mode = "play";
     game.seated = false;
-    game.clock = 11;
+    game.clock = 12;
     game.step({ forward: 0, right: 0, run: false }, 0.05);
     expect(game.teacherWarning).toBe(true);
-    game.clock = 11.99;
+    expect(game.teacherWatching).toBe(false);
+    game.clock = 13.45;
     game.step({ forward: 0, right: 0, run: false }, 0.05);
+    expect(game.teacherWatching).toBe(true);
+    expect(game.teacherPenalty).toBeCloseTo(3.75);
+    expect(game.mode).toBe("play");
+    game.step({ forward: 0, right: 0, run: false }, 1.3);
     expect(game.mode).toBe("punishment");
+  });
+  it("keeps suspicion at zero while Rafi is seated and toggles the bench action", () => {
+    const game = new BunkGame();
+    game.mode = "play";
+    game.clock = 13.45;
+    game.step({ forward: 0, right: 0, run: false }, 0.05);
+    expect(game.teacherWatching).toBe(true);
+    expect(game.seated).toBe(true);
+    expect(game.teacherPenalty).toBe(0);
+    game.clock = 0;
+    game.step({ forward: 0, right: 0, run: false }, 0.05);
+    game.interact();
+    expect(game.seated).toBe(false);
+    game.interact();
+    expect(game.seated).toBe(true);
   });
   it("allows Rafi to re-seat before the teacher faces the class", () => {
     const game = new BunkGame();

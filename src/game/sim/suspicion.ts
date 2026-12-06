@@ -9,7 +9,7 @@ export const SUSPICION = {
   hide: -10,
   stone: -20,
   chocolate: -25,
-  teacherMove: 15,
+  teacherMove: 75,
   decay: -3,
 } as const;
 

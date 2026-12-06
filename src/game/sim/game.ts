@@ -7,7 +7,7 @@ import { getLevel } from "./levels/first-chapter";
 import { computeStars, EMPTY_SAVE, mergeStars, nextReputation } from "./progress";
 import type { RunStats, SaveData } from "./progress";
 import { stepMotion } from "./physics";
-import { alertLevel, CHASE_GIVE_UP_SECONDS, clampMeter, caughtOutcome, SITUPS_SECONDS, SITUPS_TAPS, suspicionRate } from "./suspicion";
+import { alertLevel, CHASE_GIVE_UP_SECONDS, clampMeter, caughtOutcome, SITUPS_SECONDS, SITUPS_TAPS, SUSPICION, suspicionRate } from "./suspicion";
 import { playGameSound, resetGameAudio, unlockGameAudio } from "./audio";
 import type { CharId, DialogChoice, ExcuseId, GuardDef, Interactable, ItemId, LevelDef, Move, Phase, Vec2 } from "./types";
 
@@ -16,9 +16,9 @@ export const RUN_SPEED = 4.6;
 export const CROUCH_SPEED = 1.25;
 export const PLAYER_RADIUS = 0.2;
 const TEACHER_TOUCH_RADIUS = 0.75;
-const TEACHER_CYCLE_SECONDS = 17;
+const TEACHER_CYCLE_SECONDS = 18;
 const TEACHER_WRITES_SECONDS = 12;
-const TEACHER_WARNING_SECONDS = 1;
+const TEACHER_WARNING_SECONDS = 1.5;
 const BIKE_MAX_SPEED = 7.2;
 const BIKE_ACCELERATION = 4.5;
 const BIKE_COAST_DECELERATION = 0.8;
@@ -225,6 +225,20 @@ export class BunkGame {
         this.notice("আগে গেটের চাবি জোগাড় করো!");
       } else {
         this.notice(`আগে: ${this.objective().text}`);
+      }
+      return;
+    }
+    if (item.seat === true && this.phase === "escape" && this.seated) {
+      if (this.teacherWatching) {
+        this.capture();
+      } else if (this.teacherWarning) {
+        this.notice("স্যার ঘুরছেন — বেঞ্চে বসে থাকো!");
+      } else {
+        this.seated = false;
+        this.crouching = false;
+        this.velocity = { x: 0, z: 0 };
+        this.move = "idle";
+        this.notice("বেঞ্চ থেকে উঠে দাঁড়িয়েছ");
       }
       return;
     }
@@ -509,11 +523,11 @@ export class BunkGame {
     const teacherPhase = this.clock % TEACHER_CYCLE_SECONDS;
     this.teacherWatching = this.level.num === 1
       && this.phase === "escape"
-      && teacherPhase >= TEACHER_WRITES_SECONDS;
+      && teacherPhase >= TEACHER_WRITES_SECONDS + TEACHER_WARNING_SECONDS;
     this.teacherWarning = this.level.num === 1
       && this.phase === "escape"
-      && teacherPhase >= TEACHER_WRITES_SECONDS - TEACHER_WARNING_SECONDS
-      && !this.teacherWatching;
+      && teacherPhase >= TEACHER_WRITES_SECONDS
+      && teacherPhase < TEACHER_WRITES_SECONDS + TEACHER_WARNING_SECONDS;
     if (this.teacherWarning && !this.teacherWasWarned) {
       playGameSound("warning");
     }
@@ -559,9 +573,12 @@ export class BunkGame {
           this.capture();
           return;
         }
-        this.seated = false;
-        this.notice("বেঞ্চ ছেড়ে ওঠা হলো");
-      } else {
+        if (!this.teacherWarning) {
+          this.seated = false;
+          this.notice("বেঞ্চ ছেড়ে ওঠা হলো");
+        }
+      }
+      if (this.seated) {
         this.velocity = { x: 0, z: 0 };
       }
     }
@@ -588,12 +605,25 @@ export class BunkGame {
       if (teacher !== undefined) {
         if (this.phase === "escape") {
           teacher.pos = { x: 13, z: 1.4 };
-          teacher.yaw = this.teacherWatching ? 0 : Math.PI;
+          const turnProgress = Math.min(1, Math.max(0, (teacherPhase - TEACHER_WRITES_SECONDS) / TEACHER_WARNING_SECONDS));
+          teacher.yaw = this.teacherWatching ? 0 : this.teacherWarning ? Math.PI * (1 - turnProgress) : Math.PI;
         }
         const touchedTeacher = dist(teacher.pos, player.pos) <= TEACHER_TOUCH_RADIUS;
-        if (touchedTeacher || (this.phase === "escape" && inClass && this.teacherWatching && !this.seated)) {
+        if (touchedTeacher) {
           this.capture();
           return;
+        }
+        if (this.phase === "escape" && this.seated) {
+          this.teacherPenalty = 0;
+        } else if (this.phase === "escape" && inClass && this.teacherWatching) {
+          this.teacherPenalty = clampMeter(this.teacherPenalty + SUSPICION.teacherMove * dt);
+          this.stats.maxMeter = Math.max(this.stats.maxMeter, this.teacherPenalty);
+          if (this.teacherPenalty >= 100) {
+            this.capture();
+            return;
+          }
+        } else {
+          this.teacherPenalty = Math.max(0, this.teacherPenalty - 5 * dt);
         }
       }
     } else if (this.phase === "escape" && inClass && this.teacherWatching && moving) {
