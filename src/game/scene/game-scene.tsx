@@ -1,9 +1,9 @@
 import { ClassroomExtras } from "./classroom-extras";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Environment, Lightformer, Sky, useGLTF } from "@react-three/drei";
+import { Environment, Lightformer, PerspectiveCamera, Sky, useGLTF } from "@react-three/drei";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BoxGeometry, MeshStandardMaterial, Object3D, PerspectiveCamera, Vector3 } from "three";
-import type { BufferGeometry, DirectionalLight, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial } from "three";
+import { BoxGeometry, MeshStandardMaterial, Object3D, Vector3 } from "three";
+import type { BufferGeometry, DirectionalLight, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera as PerspectiveCameraType } from "three";
 import type { ReactElement, RefObject } from "react";
 
 import houseAsset from "@/assets/models/neighborhood-house.glb.asset.json";
@@ -34,6 +34,7 @@ interface SceneProps {
 interface WorldProps extends SceneProps {
   quality: QualityTier;
   onQualityChange: (quality: QualityTier) => void;
+  fieldOfView: number;
 }
 
 type ConeMesh = Mesh<BufferGeometry, MeshBasicMaterial>;
@@ -80,16 +81,17 @@ export function GameScene(props: SceneProps): ReactElement {
   const fieldOfView = props.game.level.num === 6 ? 66 : 55;
   return (
     <Canvas shadows={settings.shadows} dpr={settings.dpr} camera={{ position: [10, 3, 6], fov: fieldOfView, near: 0.1, far: 500 }} gl={{ antialias: false, alpha: false, powerPreference: "high-performance" }}>
-      <World {...props} quality={quality} onQualityChange={setQuality} />
+      <World {...props} quality={quality} onQualityChange={setQuality} fieldOfView={fieldOfView} />
     </Canvas>
   );
 }
 
-function World({ game, keys, touch, palette, wrapper, quality, onQualityChange }: WorldProps): ReactElement {
+function World({ game, keys, touch, palette, wrapper, quality, onQualityChange, fieldOfView }: WorldProps): ReactElement {
   const actors = useRef(new Map<string, Group>());
   const cones = useRef(new Map<string, ConeMesh>());
   const barrierRefs = useRef(new Map<string, Group>());
   const bikeRef = useRef<Group>(null);
+  const cameraRef = useRef<PerspectiveCameraType>(null);
   const targetRef = useRef<Mesh>(null);
   const ballRef = useRef<Mesh>(null);
   const ready = useRef(false);
@@ -329,13 +331,13 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange }
         eye.current.set(aim.current.x + Math.sin(viewYaw.current) * CAMERA_DISTANCE * game.cameraZoom, 1.2 + (CAMERA_HEIGHT - 1.2) * game.cameraZoom, aim.current.z + Math.cos(viewYaw.current) * CAMERA_DISTANCE * game.cameraZoom);
       }
     }
-    state.camera.position.copy(eye.current);
-    state.camera.lookAt(aim.current);
-    if (state.camera instanceof PerspectiveCamera) {
+    if (cameraRef.current !== null) {
+      cameraRef.current.position.copy(eye.current);
+      cameraRef.current.lookAt(aim.current);
       const targetFov = game.cameraMode === "first_person" ? 75 : fieldOfView;
-      if (state.camera.fov !== targetFov) {
-        state.camera.fov = targetFov;
-        state.camera.updateProjectionMatrix();
+      if (cameraRef.current.fov !== targetFov) {
+        cameraRef.current.fov = targetFov;
+        cameraRef.current.updateProjectionMatrix();
       }
     }
     if (sun.current !== null) {
@@ -351,6 +353,7 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange }
 
   return (
     <>
+      <PerspectiveCamera ref={cameraRef} makeDefault position={[10, 3, 6]} fov={fieldOfView} near={0.1} far={500} />
       <color attach="background" args={[palette.sky]} />
       <fog attach="fog" args={[palette.sky, 22, game.level.num === 6 ? qualitySettings.fogFar : 75]} />
       <Sky distance={400} sunPosition={[-40, 30, 20]} turbidity={6} rayleigh={1.4} mieCoefficient={0.006} mieDirectionalG={0.85} />
