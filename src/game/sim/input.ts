@@ -19,6 +19,10 @@ export function cameraMovement(forward: number, right: number, yaw = DEFAULT_CAM
   return { x: x / magnitude, z: z / magnitude };
 }
 
+export function eyeDirection(yaw: number, pitch: number): { x: number; y: number; z: number } {
+  return { x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) };
+}
+
 export function keyboardInput(keys: ReadonlySet<string>): GameInput {
   return {
     forward: Number(keys.has("KeyW") || keys.has("ArrowUp")) - Number(keys.has("KeyS") || keys.has("ArrowDown")),

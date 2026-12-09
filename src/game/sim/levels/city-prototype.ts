@@ -1,6 +1,8 @@
 import { r, v } from "../geometry";
 import type { LevelDef, Vec2 } from "../types";
 import { level1 } from "./level1";
+import { cityBuildingBarriers, districtPosition } from "../city/layout";
+import { getCityChunkGrid } from "../city/chunk-grid";
 
 export interface CityBuildingPlacement {
   id: string;
@@ -28,43 +30,31 @@ export const CITY_BUILDINGS: ReadonlyArray<CityBuildingPlacement> = [
 export const CITY_PROTOTYPE: LevelDef = {
   ...level1,
   num: 6,
-  title: "কমপ্যাক্ট আধুনিক শহর",
-  subtitle: "মোবাইল সিটি প্রোটোটাইপ · মুক্ত ঘোরাফেরা",
+  title: "মহল্লা শহর",
+  subtitle: "স্কুল, বাজার, নদীঘাট ও ক্রিকেট · মুক্ত ঘোরাফেরা",
   minutes: 0,
   opponent: "নগর ক্রিকেট ক্লাব",
   newSkill: "শহরের রাস্তা, ট্রাফিক ও পথচারী",
-  twist: "ছোট, মোবাইল-ফার্স্ট শহরটি ঘুরে দেখো",
+  twist: "সাইকেল বা গাড়ি নিয়ে পঁচিশটি পাড়া ঘুরে দেখো",
   team: ["rafi"],
   width: 300,
   height: 300,
-  zones: [
-    { label: "পশ্চিমের আবাসিক এলাকা", kind: "grass", rect: r(0, 0, 19, 15) },
-    { label: "উত্তরের শহর ব্লক", kind: "building", rect: r(25, 0, 44, 15) },
-    { label: "প্রধান সিটি অ্যাভিনিউ", kind: "road", rect: r(0, 15, 44, 21) },
-    { label: "উত্তর-দক্ষিণ সংযোগ সড়ক", kind: "road", rect: r(19, 0, 25, 36) },
-    { label: "দক্ষিণের আবাসিক এলাকা", kind: "grass", rect: r(0, 21, 19, 36) },
-    { label: "সিটি ক্রিকেট পার্ক", kind: "field", rect: r(25, 21, 44, 36) },
-  ],
-  barriers: CITY_BUILDINGS.map((building) => ({
-    id: `collision-${building.id}`,
-    rect: r(
-      building.at.x - building.width / 2,
-      building.at.z - building.depth / 2,
-      building.at.x + building.width / 2,
-      building.at.z + building.depth / 2,
-    ),
-    look: "high",
-    blocksSight: false,
-    render: false,
-  })),
+  zones: getCityChunkGrid().map((chunk) => ({ label: chunk.label, kind: chunk.kind === "cricket" || chunk.kind === "field" ? "field" : "grass", rect: r(chunk.center.x - 30, chunk.center.z - 30, chunk.center.x + 30, chunk.center.z + 30) })),
+  barriers: cityBuildingBarriers(),
   hides: [],
   noises: [],
-  interactables: [],
-  triggers: [],
+  interactables: [
+    { id: "city_bike", at: v(147, 146), label: "সাইকেলে ওঠো", vehicle: "bike", setFlags: ["bike_mounted"], once: true },
+    { id: "city_car", at: v(153, 146), label: "গাড়িতে ওঠো", vehicle: "car", setFlags: ["city_car_taken"], once: true, radius: 2 },
+    { id: "city_rickshaw", at: v(147, 154), label: "রিকশায় ওঠো", vehicle: "rickshaw", setFlags: ["city_rickshaw_taken"], once: true, radius: 2 },
+    { id: "city_motorcycle", at: v(153, 154), label: "মোটরবাইকে ওঠো", vehicle: "motorcycle", setFlags: ["city_motorcycle_taken"], once: true, radius: 2 },
+    { id: "city_match", at: districtPosition("cricket"), label: "পাড়ার ক্রিকেট ম্যাচ খেলো", startMatch: true, setFlags: ["city_match_played"] },
+  ],
+  triggers: ["market", "river", "railway", "park", "cricket"].flatMap((kind) => getCityChunkGrid().filter((chunk) => chunk.kind === kind).map((chunk) => ({ id: `visit-${kind}`, rect: r(chunk.center.x - 8, chunk.center.z - 8, chunk.center.x + 8, chunk.center.z + 8), setFlags: [`visited_${kind}`] }))),
   guards: [],
   spawns: { rafi: v(150, 150) },
   returnSpawn: v(150, 150),
-  escapeSteps: [],
+  escapeSteps: getCityChunkGrid().filter((chunk) => ["market", "river", "railway", "park", "cricket"].includes(chunk.kind)).map((chunk) => ({ text: `${chunk.label} ঘুরে দেখো`, flags: [`visited_${chunk.kind}`], target: { ...chunk.center } })),
   returnSteps: [],
   returnTime: 0,
   returnLabel: "শহর অন্বেষণ শেষ",
@@ -75,19 +65,14 @@ export const CITY_PROTOTYPE: LevelDef = {
   dialogs: {
     city_intro: {
       speaker: "সিটি গাইড",
-      text: "এটি একটি ছোট আধুনিক শহরের মোবাইল প্রোটোটাইপ। রাস্তা, বাড়ি, স্কুল, দোকান আর ক্রিকেট পার্ক ঘুরে দেখো।",
+      text: "স্কুলের সামনে যানবাহন রাখা আছে। বাজার, নদীঘাট আর স্টেশন ঘুরে ক্রিকেট মাঠে দেখা হবে!",
     },
   },
   match: { ...level1.match, opponent: "নগর ক্রিকেট ক্লাব" },
-  matchSpot: v(34, 29),
+  matchSpot: districtPosition("cricket"),
   stars: ["শহর দেখা", "রাস্তা ঘোরা", "ক্রিকেট পার্ক দেখা"],
   starRule: "noSuspicion",
   coins: 0,
   unlock: "শহর অন্বেষণ",
-  props: [
-    { kind: "tree", at: v(27, 23), scale: 0.9 },
-    { kind: "tree", at: v(42, 23), scale: 0.85 },
-    { kind: "tree", at: v(27, 34), scale: 1.05 },
-    { kind: "tree", at: v(42, 34), scale: 0.95 },
-  ],
+  props: [{ kind: "bike", at: v(147, 146) }, { kind: "car", at: v(153, 146) }, { kind: "rickshaw", at: v(147, 154) }, { kind: "motorcycle", at: v(153, 154) }],
 };

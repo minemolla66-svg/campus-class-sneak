@@ -42,7 +42,7 @@ export const level1: LevelDef = {
   ],
   noises: [],
   interactables: [
-    { id: "bag", at: v(5.2, 1.35), label: "ব্যাগ গুছিয়ে নাও", give: "bag", setFlags: ["has_bag"], once: true },
+    { id: "bag", at: v(5.55, 3.1), label: "ব্যাগ গুছিয়ে নাও", give: "bag", setFlags: ["has_bag"], once: true },
     { id: "seat_escape", at: v(5, 3.1), label: "বেঞ্চে ফিরে বসো", phase: "escape", seat: true, setFlags: ["sat_before_teacher"] },
     { id: "seat_escape_middle", at: v(5, 2.2), label: "খালি বেঞ্চে বসো", phase: "escape", seat: true, setFlags: ["sat_before_teacher"] },
     { id: "seat_escape_front", at: v(5, 1.3), label: "খালি বেঞ্চে বসো", phase: "escape", seat: true, setFlags: ["sat_before_teacher"] },

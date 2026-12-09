@@ -15,6 +15,7 @@ export type ExcuseId = "bathroom" | "water" | "stomach" | "library" | "father" |
 export type ItemId = "stone" | "chocolate" | "rope" | "key" | "umbrella" | "bag";
 export type Move = "idle" | "crouch" | "walk" | "run";
 export type Phase = "escape" | "return";
+export type VehicleKind = "bike" | "car" | "rickshaw" | "motorcycle";
 
 export type ZoneKind =
   | "class"
@@ -125,7 +126,7 @@ export interface Interactable {
   sendChar?: { char: CharId; to: Vec2 };
   startMatch?: boolean;
   seat?: boolean;
-  vehicle?: "bike";
+  vehicle?: VehicleKind;
   noise?: { radius: number; amount: number };
   freeze?: number;
   dialog?: string;
@@ -238,7 +239,7 @@ export interface LevelDef {
 }
 
 export interface Prop {
-  kind: "tree" | "house" | "board" | "desk" | "stall" | "rickshaw" | "van" | "ladder" | "bricks" | "counter" | "bike" | "pillar" | "notice-board" | "lab-table" | "glass-cabinet" | "skeleton" | "beaker" | "bike-shed";
+  kind: "tree" | "house" | "board" | "desk" | "stall" | "rickshaw" | "van" | "ladder" | "bricks" | "counter" | "bike" | "pillar" | "notice-board" | "lab-table" | "glass-cabinet" | "skeleton" | "beaker" | "bike-shed" | "car" | "motorcycle";
   at: Vec2;
   rot?: number;
   scale?: number;

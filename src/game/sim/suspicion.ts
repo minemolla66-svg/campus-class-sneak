@@ -2,15 +2,15 @@ import type { Move } from "./types";
 
 // Suspicion changes from the plan's table ("সন্দেহ বাড়া-কমা"). Rates are per second while they apply; one-shots are instant.
 export const SUSPICION = {
-  walk: 5,
-  run: 15,
+  walk: 3,
+  run: 9,
   breakItem: 25,
   faceToFace: 15,
   hide: -10,
   stone: -20,
   chocolate: -25,
   teacherMove: 37.5,
-  decay: -3,
+  decay: -8,
 } as const;
 
 export const CHASE_GIVE_UP_SECONDS = 8;
@@ -18,6 +18,7 @@ export const FACE_TO_FACE_RANGE = 2;
 export const TEACHER_CYCLE_SECONDS = 20;
 export const TEACHER_WRITES_SECONDS = 14;
 export const TEACHER_WARNING_SECONDS = 3.5;
+export const RECOVERY_SAFE_SECONDS = 6;
 
 export type AlertLevel = "green" | "yellow" | "orange" | "red" | "black";
 
@@ -79,12 +80,3 @@ export function clampMeter(m: number): number {
   return Math.max(0, Math.min(100, m));
 }
 
-export type CaughtOutcome = "situps" | "motherCall";
-
-// Kept for the legacy catch flow until its UI and simulation state are migrated together.
-export function caughtOutcome(catchCount: number): CaughtOutcome {
-  return catchCount >= 3 ? "motherCall" : "situps";
-}
-
-export const SITUPS_TAPS = 20;
-export const SITUPS_SECONDS = 15;

@@ -1,4 +1,15 @@
-# Class Bunk playable preview
+# Class Bunk remaining-work delivery
+
+## Active delivery
+
+- [ ] Replace repeated punishment with instant checkpoint recovery and a safe recovery window; centralize forgiving teacher timing.
+- [ ] Put the collectible bag within reach, default to correct eye-level camera movement, and preserve progress on recovery.
+- [ ] Expand all five campaign classrooms, add connected extra classrooms, working second exits, extra benches/bags and a six-metre outer road.
+- [ ] Complete city chunk streaming, connected roads, meaningful landmarks, building collision and accessible city interactions.
+- [ ] Add usable road vehicles, camera switching, braking and a bell/horn without crowding phone controls.
+- [ ] Verify campaign interactions and return journeys, city travel, desktop/phone rendering, tests and strict lint; save and publish.
+
+Historical checklist below predates the merged GitHub work; current delivery verification supersedes it.
 
 ## Walking controls fix
 

@@ -3,6 +3,7 @@ import type { HideSpot, LevelDef, Prop } from "../types";
 import { hwall } from "./helpers";
 import { level1 } from "./level1";
 import { CITY_PROTOTYPE } from "./city-prototype";
+import { expandCampus } from "./campus";
 
 const corridorPillars = [5, 11, 17, 23];
 const corridorPillarHides: Array<HideSpot> = corridorPillars.map((x, index) => ({
@@ -143,11 +144,11 @@ const level5: LevelDef = {
   dialogs: { ...level1.dialogs, d1: { speaker: "nira", text: "আজ পাড়া বনাম স্কুলের ফাইনাল! মাঠে পৌঁছাতে আগে ল্যাবের দড়ি নিতে হবে।", choices: [{ label: "ছাদের রাস্তা?", next: "d2a" }, { label: "ভবন দিয়ে?", next: "d2b" }] }, d2a: { speaker: "nira", text: "ছাদের রাস্তা দ্রুত, কিন্তু খোলা। শেষে এক ওভারে ১০ রান—বল দেখে শট নিও!" }, d2b: { speaker: "motu", text: "নির্মাণাধীন ভবনে আড়াল আছে, তবে ইট ফেললে শব্দ হবে। মাঠে গেলে ছয় বলে ১০ রান তুলতে হবে!" } },
 };
 
-export const FIRST_LEVELS: ReadonlyArray<LevelDef> = [level1, level2, level3, level4, level5];
+export const FIRST_LEVELS: ReadonlyArray<LevelDef> = [level1, level2, level3, level4, level5].map(expandCampus);
 
 export function getLevel(num: number): LevelDef {
   if (num === CITY_PROTOTYPE.num) {
     return CITY_PROTOTYPE;
   }
-  return FIRST_LEVELS.find((level) => level.num === num) ?? level1;
+  return FIRST_LEVELS.find((level) => level.num === num) ?? expandCampus(level1);
 }
