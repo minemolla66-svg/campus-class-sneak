@@ -51,18 +51,17 @@ export function ClassBunk(): ReactElement {
       if (event.code === "KeyC") {
         game.crouching = !game.crouching;
       }
-      if (event.code === "KeyV" && game.vehicle === "bike") {
+      if (event.code === "KeyV" && game.vehicle !== "none") {
         game.cameraMode = game.cameraMode === "bonnet" ? "chase" : "bonnet";
       }
-      if (event.code === "KeyV" && game.vehicle !== "bike") {
+      if (event.code === "KeyV" && game.vehicle === "none") {
         game.cameraMode = game.cameraMode === "first_person" ? "chase" : "first_person";
       }
-      if (event.code === "KeyF" && game.flags.has("bike_mounted")) {
-        game.vehicle = game.vehicle === "bike" ? "none" : "bike";
-        if (game.vehicle === "none") {
-          game.cameraMode = "chase";
-          game.vehicleSpeed = 0;
-        }
+      if (event.code === "KeyF") {
+        game.toggleVehicle();
+      }
+      if (event.code === "KeyH") {
+        game.ringBell();
       }
       if (event.code === "KeyE") {
         game.interact();

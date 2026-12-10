@@ -249,4 +249,16 @@ describe("playable story", () => {
     game.stepGuard(boss, false, 0.05);
     expect(game.stats.catches).toBe(1);
   });
+  it("lets Rafi leave and re-enter any city vehicle he parked", () => {
+    const game = new BunkGame();
+    game.loadLevel(CITY_PROTOTYPE.num);
+    game.mode = "play";
+    game.player().pos = { x: 153, z: 146 };
+    game.interact();
+    expect(game.vehicle).toBe("car");
+    game.toggleVehicle();
+    expect(game.vehicle).toBe("none");
+    game.toggleVehicle();
+    expect(game.vehicle).toBe("car");
+  });
 });
