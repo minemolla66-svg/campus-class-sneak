@@ -19,7 +19,13 @@ export function cameraMovement(forward: number, right: number, yaw = DEFAULT_CAM
   return { x: x / magnitude, z: z / magnitude };
 }
 
-export function eyeDirection(yaw: number, pitch: number): { x: number; y: number; z: number } {
+export interface EyeDirection {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export function eyeDirection(yaw: number, pitch: number): EyeDirection {
   return { x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) };
 }
 

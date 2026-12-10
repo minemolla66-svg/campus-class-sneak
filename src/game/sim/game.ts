@@ -583,7 +583,9 @@ export class BunkGame {
     const speedBase = this.crouching ? CROUCH_SPEED : input.run ? RUN_SPEED : WALK_SPEED;
     let speed = speedBase;
     let direction = movement;
-    if (this.vehicle !== "none") {
+    if (this.vehicle === "none") {
+      this.vehicleSpeed = 0;
+    } else {
       const spec = VEHICLE_SPECS[this.vehicle];
       if (this.vehicleSpeed <= 0.05 && input.forward > 0) {
         this.player().yaw = Math.atan2(-Math.sin(this.cameraYaw), -Math.cos(this.cameraYaw));
@@ -600,8 +602,6 @@ export class BunkGame {
         ? { x: Math.sin(this.player().yaw), z: Math.cos(this.player().yaw) }
         : { x: 0, z: 0 };
       speed = this.vehicleSpeed;
-    } else {
-      this.vehicleSpeed = 0;
     }
     const barriers = this.level.barriers.filter((barrier) => barrier.openFlag === undefined || !this.flags.has(barrier.openFlag));
     const motion = stepMotion(
@@ -616,11 +616,9 @@ export class BunkGame {
     );
     if (this.seated && this.phase === "escape") {
       const standingAttempt = movement.x !== 0 || movement.z !== 0 || input.run;
-      if (standingAttempt) {
-        if (!this.teacherWarning) {
-          this.seated = false;
-          this.notice("বেঞ্চ ছেড়ে ওঠা হলো");
-        }
+      if (standingAttempt && !this.teacherWarning) {
+        this.seated = false;
+        this.notice("বেঞ্চ ছেড়ে ওঠা হলো");
       }
       if (this.seated) {
         this.velocity = { x: 0, z: 0 };

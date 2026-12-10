@@ -24,17 +24,59 @@ function campusRect(rect: Rect): Rect {
 }
 
 function campusWaypoint(point: Waypoint): Waypoint {
-  return { ...point, at: campusPosition(point.at), ...(point.look === undefined ? {} : { look: campusPosition(point.look) }) };
+  const next: Waypoint = Object.assign({}, point, { at: campusPosition(point.at) });
+  if (point.look !== undefined) {
+    next.look = campusPosition(point.look);
+  }
+  return next;
 }
 
 function campusInteraction(item: Interactable): Interactable {
-  return {
-    ...item,
-    at: campusPosition(item.at),
-    ...(item.climb === undefined ? {} : { climb: { a: campusPosition(item.climb.a), b: campusPosition(item.climb.b) } }),
-    ...(item.teleport === undefined ? {} : { teleport: campusPosition(item.teleport) }),
-    ...(item.sendChar === undefined ? {} : { sendChar: { ...item.sendChar, to: campusPosition(item.sendChar.to) } }),
-  };
+  const next: Interactable = Object.assign({}, item, { at: campusPosition(item.at) });
+  if (item.climb !== undefined) {
+    next.climb = { a: campusPosition(item.climb.a), b: campusPosition(item.climb.b) };
+  }
+  if (item.teleport !== undefined) {
+    next.teleport = campusPosition(item.teleport);
+  }
+  if (item.sendChar !== undefined) {
+    next.sendChar = Object.assign({}, item.sendChar, { to: campusPosition(item.sendChar.to) });
+  }
+  return next;
+}
+
+type Barrier = LevelDef["barriers"][number];
+type Guard = LevelDef["guards"][number];
+type Step = LevelDef["escapeSteps"][number];
+
+function campusBarrier(barrier: Barrier): Barrier {
+  const next: Barrier = Object.assign({}, barrier, { rect: campusRect(barrier.rect) });
+  if (barrier.id.startsWith("class-wall-")) {
+    next.render = false;
+  }
+  return next;
+}
+
+function campusGuard(guard: Guard): Guard {
+  const next: Guard = Object.assign({}, guard, { route: guard.route.map((point) => campusWaypoint(point)) });
+  if (guard.returnRoute !== undefined) {
+    next.returnRoute = guard.returnRoute.map((point) => campusWaypoint(point));
+  }
+  if (guard.sleepAt !== undefined) {
+    next.sleepAt = campusPosition(guard.sleepAt);
+  }
+  if (guard.detours !== undefined) {
+    next.detours = guard.detours.map((point) => campusPosition(point));
+  }
+  return next;
+}
+
+function campusStep(step: Step): Step {
+  const next: Step = Object.assign({}, step);
+  if (step.target !== undefined) {
+    next.target = campusPosition(step.target);
+  }
+  return next;
 }
 
 export function expandCampus(level: LevelDef): LevelDef {
@@ -49,7 +91,7 @@ export function expandCampus(level: LevelDef): LevelDef {
     spawns,
     returnSpawn: campusPosition(level.returnSpawn),
     matchSpot: campusPosition(level.matchSpot),
-    classRects: [...level.classRects.map(campusRect), ...rooms.map((x) => r(x, 0, x + 12, 10))],
+    classRects: [...level.classRects.map((rect) => campusRect(rect)), ...rooms.map((x) => r(x, 0, x + 12, 10))],
     zones: [
       ...level.zones.map((zone) => ({ ...zone, rect: campusRect(zone.rect) })),
       { label: "সংযুক্ত স্কুল বারান্দা", kind: "corridor", rect: r(24, 10, width, 13.5) },
@@ -57,7 +99,7 @@ export function expandCampus(level: LevelDef): LevelDef {
       { label: "স্কুলের বাইরের ছয় মিটার সড়ক", kind: "road", rect: r(0, 16, width, 22) },
     ],
     barriers: [
-      ...level.barriers.filter((barrier) => !barrier.id.startsWith("cw-")).map((barrier) => ({ ...barrier, rect: campusRect(barrier.rect), ...(barrier.id.startsWith("class-wall-") ? { render: false } : {}) })),
+      ...level.barriers.filter((barrier) => !barrier.id.startsWith("cw-")).map((barrier) => campusBarrier(barrier)),
       ...hwall("cw", 10, 0, 24, [[2, 4], [12, 14]], "high"),
       door("classBackDoor", 2, 4, 10, "back_door_open"),
       ...hwall("class-front", 0, 0, 24, [], "high"),
@@ -72,17 +114,17 @@ export function expandCampus(level: LevelDef): LevelDef {
     ],
     hides: level.hides.map((spot) => ({ ...spot, rect: campusRect(spot.rect) })),
     noises: level.noises.map((noise) => ({ ...noise, rect: campusRect(noise.rect) })),
-    guards: level.guards.map((guard) => ({ ...guard, route: guard.route.map(campusWaypoint), ...(guard.returnRoute === undefined ? {} : { returnRoute: guard.returnRoute.map(campusWaypoint) }), ...(guard.sleepAt === undefined ? {} : { sleepAt: campusPosition(guard.sleepAt) }), ...(guard.detours === undefined ? {} : { detours: guard.detours.map(campusPosition) }) })),
+    guards: level.guards.map(campusGuard),
     interactables: [
-      ...level.interactables.map(campusInteraction),
+      ...level.interactables.map((item) => campusInteraction(item)),
       { id: "back_door", at: { x: 3, z: 9.6 }, label: "পেছনের দরজা খোলো", requireFlags: ["has_bag"], setFlags: ["back_door_open", "door_open", "at_door"], once: true, phase: "escape", checkpoint: "পেছনের দরজা", openBarrier: "classBackDoor" },
       ...rooms.map((x, index) => ({ id: `annex-open-${index}`, at: { x: x + 6, z: 10 }, label: "ক্লাসরুমের দরজা খোলো", setFlags: [`annex_open_${index}`], once: true, openBarrier: `annex-door-${index}` })),
     ],
     triggers: level.triggers.map((trigger) => ({ ...trigger, rect: campusRect(trigger.rect) })),
-    escapeSteps: level.escapeSteps.map((step) => ({ ...step, ...(step.target === undefined ? {} : { target: campusPosition(step.target) }) })),
-    returnSteps: level.returnSteps.map((step) => ({ ...step, ...(step.target === undefined ? {} : { target: campusPosition(step.target) }) })),
+    escapeSteps: level.escapeSteps.map(campusStep),
+    returnSteps: level.returnSteps.map(campusStep),
     props: [
-      ...(level.props ?? []).map((prop) => ({ ...prop, at: campusPosition(prop.at) })),
+      ...(level.props ?? []).map((prop) => Object.assign({}, prop, { at: campusPosition(prop.at) })),
       ...rooms.flatMap((x) => [{ kind: "board", at: { x: x + 6, z: 0.2 } }, { kind: "desk", at: { x: x + 6, z: 1.2 } }] satisfies NonNullable<LevelDef["props"]>),
       { kind: "stall", at: { x: width - 4, z: 15 } },
       { kind: "tree", at: { x: width - 4, z: 24 } },

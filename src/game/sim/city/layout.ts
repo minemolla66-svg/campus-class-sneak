@@ -27,7 +27,7 @@ export function chunkBuildings(chunk: CityChunk): Array<CityBlock> {
 }
 
 export function cityBuildingBarriers(): Array<Barrier> {
-  return getCityChunkGrid().flatMap(chunkBuildings).map((block) => ({
+  return getCityChunkGrid().flatMap((chunk) => chunkBuildings(chunk)).map((block) => ({
     id: block.id,
     rect: r(block.at.x - block.width / 2, block.at.z - block.depth / 2, block.at.x + block.width / 2, block.at.z + block.depth / 2),
     look: "high",

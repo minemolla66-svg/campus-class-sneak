@@ -237,10 +237,7 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange, 
           && game.phase === "escape"
           && game.move === "idle"
           && game.level.classRects.some((rect) => inRect(person.pos, rect));
-        const punishmentSquat = person.id === game.active && game.mode === "punishment"
-          ? -0.2 - Math.abs(Math.sin(game.punishmentClock * 5)) * 0.45
-          : 0;
-        group.position.set(person.pos.x, seated || classmateSeated ? -0.55 : person.id === game.active && game.crouching ? -0.25 : bob + punishmentSquat, person.pos.z);
+        group.position.set(person.pos.x, seated || classmateSeated ? -0.55 : person.id === game.active && game.crouching ? -0.25 : bob, person.pos.z);
         group.rotation.y = person.yaw;
         group.visible = person.id !== game.active || game.cameraMode !== "first_person";
       }

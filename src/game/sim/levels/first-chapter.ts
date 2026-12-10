@@ -144,7 +144,7 @@ const level5: LevelDef = {
   dialogs: { ...level1.dialogs, d1: { speaker: "nira", text: "আজ পাড়া বনাম স্কুলের ফাইনাল! মাঠে পৌঁছাতে আগে ল্যাবের দড়ি নিতে হবে।", choices: [{ label: "ছাদের রাস্তা?", next: "d2a" }, { label: "ভবন দিয়ে?", next: "d2b" }] }, d2a: { speaker: "nira", text: "ছাদের রাস্তা দ্রুত, কিন্তু খোলা। শেষে এক ওভারে ১০ রান—বল দেখে শট নিও!" }, d2b: { speaker: "motu", text: "নির্মাণাধীন ভবনে আড়াল আছে, তবে ইট ফেললে শব্দ হবে। মাঠে গেলে ছয় বলে ১০ রান তুলতে হবে!" } },
 };
 
-export const FIRST_LEVELS: ReadonlyArray<LevelDef> = [level1, level2, level3, level4, level5].map(expandCampus);
+export const FIRST_LEVELS: ReadonlyArray<LevelDef> = [level1, level2, level3, level4, level5].map((level) => expandCampus(level));
 
 export function getLevel(num: number): LevelDef {
   if (num === CITY_PROTOTYPE.num) {

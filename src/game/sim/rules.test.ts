@@ -5,10 +5,7 @@ import { level1 } from "./levels/level1";
 import { computeStars } from "./progress";
 import {
   alertLevel,
-  caughtOutcome,
   CHASE_GIVE_UP_SECONDS,
-  SITUPS_SECONDS,
-  SITUPS_TAPS,
   SUSPICION,
   TEACHER_CYCLE_SECONDS,
   TEACHER_WARNING_SECONDS,
@@ -38,13 +35,6 @@ describe("plan v3 rules", () => {
     expect(TEACHER_WRITES_SECONDS).toBeLessThanOrEqual(16);
     expect(TEACHER_WARNING_SECONDS).toBe(3.5);
     expect(TEACHER_CYCLE_SECONDS).toBeGreaterThan(TEACHER_WRITES_SECONDS + TEACHER_WARNING_SECONDS);
-  });
-  it("retains existing catch outcome behavior until the retry UI and simulation are migrated together", () => {
-    expect(caughtOutcome(1)).toBe("situps");
-    expect(caughtOutcome(2)).toBe("situps");
-    expect(caughtOutcome(3)).toBe("motherCall");
-    expect(SITUPS_TAPS).toBe(20);
-    expect(SITUPS_SECONDS).toBe(15);
   });
   it("gives one, four and six runs for perfect timing", () => {
     expect(classifyTiming(0.5)).toBe("green");

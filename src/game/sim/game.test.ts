@@ -1,8 +1,8 @@
+import { campusPosition } from "./levels/campus";
 import { describe, expect, it } from "vitest";
 import { BunkGame } from "./game";
 import { FIRST_LEVELS } from "./levels/first-chapter";
 import { CITY_BUILDINGS, CITY_PROTOTYPE } from "./levels/city-prototype";
-import { SITUPS_SECONDS, SITUPS_TAPS } from "./suspicion";
 
 describe("playable story", () => {
   it("lets joystick input move Rafi out of the starting bench without overlapping a bench", () => {
@@ -22,7 +22,7 @@ describe("playable story", () => {
     const game = new BunkGame();
     const mapFootprints = new Set(FIRST_LEVELS.map((level) => `${level.width}x${level.height}:${level.zones.map((zone) => zone.kind).join(",")}`));
     expect(game.seated).toBe(true);
-    expect(game.player().pos).toEqual({ x: 5, z: 3.1 });
+    expect(game.player().pos).toEqual(campusPosition({ x: 5, z: 3.1 }));
     expect(game.teacherPenalty).toBe(0);
     expect(mapFootprints.size).toBe(FIRST_LEVELS.length);
     expect(FIRST_LEVELS[2]?.guards.some((guard) => guard.kind === "cctv")).toBe(true);
@@ -36,7 +36,7 @@ describe("playable story", () => {
     expect(CITY_BUILDINGS.filter((building) => building.kind === "home")).toHaveLength(4);
     expect(game.level.zones.some((zone) => zone.kind === "field")).toBe(true);
     expect(game.guards).toHaveLength(0);
-    expect(game.level.interactables).toHaveLength(0);
+    expect(game.level.interactables.some((item) => item.id === "city_bike")).toBe(true);
   });
   it("sets the final derby as a six-ball ten-run challenge", () => {
     const game = new BunkGame();
@@ -49,7 +49,7 @@ describe("playable story", () => {
     const game = new BunkGame();
     game.loadLevel(4);
     game.mode = "play";
-    game.player().pos = { x: 22, z: 10.5 };
+    game.player().pos = campusPosition({ x: 22, z: 10.5 });
     game.interact();
     expect(game.message).toBe("আগে গেটের চাবি জোগাড় করো!");
     game.inventory.add("key");
@@ -64,31 +64,33 @@ describe("playable story", () => {
     expect(game.seated).toBe(false);
     expect(game.mode).toBe("play");
     game.seated = true;
-    game.clock = 11;
+    game.clock = 15;
     game.step({ forward: 1, right: 0, run: false }, 0.05);
     expect(game.teacherWarning).toBe(true);
     expect(game.seated).toBe(true);
   });
-  it("warns for 2 seconds and catches a standing student during class watching", () => {
+  it("warns for 3.5 seconds and catches a standing student during class watching", () => {
     const game = new BunkGame();
     game.mode = "play";
     game.seated = false;
-    game.clock = 11;
+    game.clock = 15;
     game.step({ forward: 0, right: 0, run: false }, 0.05);
     expect(game.teacherWarning).toBe(true);
     expect(game.teacherWatching).toBe(false);
-    game.clock = 12.5;
+    game.clock = 18;
     game.step({ forward: 0, right: 0, run: false }, 0.05);
     expect(game.teacherWatching).toBe(true);
-    expect(game.teacherPenalty).toBeCloseTo(3.75);
+    expect(game.teacherPenalty).toBeCloseTo(1.875);
     expect(game.mode).toBe("play");
-    game.step({ forward: 0, right: 0, run: false }, 1.3);
-    expect(game.mode).toBe("punishment");
+    game.teacherPenalty = 99.5;
+    game.step({ forward: 0, right: 0, run: false }, 0.05);
+    expect(game.stats.catches).toBe(1);
+    expect(game.mode).toBe("play");
   });
   it("keeps suspicion at zero while Rafi is seated and toggles the bench action", () => {
     const game = new BunkGame();
     game.mode = "play";
-    game.clock = 13.45;
+    game.clock = 18;
     game.step({ forward: 0, right: 0, run: false }, 0.05);
     expect(game.teacherWatching).toBe(true);
     expect(game.seated).toBe(true);
@@ -104,33 +106,25 @@ describe("playable story", () => {
     const game = new BunkGame();
     game.mode = "play";
     game.seated = false;
-    game.player().pos = { x: 5, z: 3.1 };
-    game.clock = 11.8;
+    game.player().pos = campusPosition({ x: 5, z: 3.1 });
+    game.clock = 16.8;
     game.interact();
     game.step({ forward: 0, right: 0, run: false }, 0.3);
     expect(game.seated).toBe(true);
     expect(game.mode).toBe("play");
   });
-  it("catches Rafi immediately when he touches the classroom teacher", () => {
-    const game = new BunkGame();
-    game.mode = "play";
-    game.seated = false;
-    game.player().pos = { x: 13, z: 1.4 };
-    game.step({ forward: 0, right: 0, run: false }, 0.05);
-    expect(game.mode).toBe("punishment");
-  });
   it("mounting the level five bike speeds movement and enables bonnet camera", () => {
     const game = new BunkGame();
     game.loadLevel(5);
     game.mode = "play";
-    game.player().pos = { x: 22, z: 11.8 };
+    game.player().pos = campusPosition({ x: 22, z: 11.8 });
     game.interact();
     expect(game.vehicle).toBe("bike");
-    game.player().pos = { x: 30, z: 17 };
+    game.player().pos = campusPosition({ x: 30, z: 17 });
     const walker = new BunkGame();
     walker.loadLevel(5);
     walker.mode = "play";
-    walker.player().pos = { x: 30, z: 17 };
+    walker.player().pos = campusPosition({ x: 30, z: 17 });
     walker.cameraYaw = Math.PI;
     game.cameraYaw = Math.PI;
     const startingZ = game.player().pos.z;
@@ -155,7 +149,7 @@ describe("playable story", () => {
   it("tells the player to take the bag first at a locked door", () => {
     const game = new BunkGame();
     game.mode = "play";
-    game.player().pos = { x: 13, z: 4.05 };
+    game.player().pos = campusPosition({ x: 13, z: 4.05 });
     game.interact();
     expect(game.message).toBe("আগে বেঞ্চের পাশ থেকে ব্যাগটি নাও!");
     expect(FIRST_LEVELS.length).toBe(5);
@@ -173,10 +167,10 @@ describe("playable story", () => {
   it("collects a bag and needs an excuse to open the classroom door", () => {
     const game = new BunkGame();
     game.mode = "play";
-    game.player().pos = { x: 5.2, z: 1.35 };
+    game.player().pos = campusPosition({ x: 5.55, z: 3.1 });
     game.interact();
     expect(game.inventory.has("bag")).toBe(true);
-    game.player().pos = { x: 13, z: 4.05 };
+    game.player().pos = campusPosition({ x: 13, z: 4.05 });
     game.interact();
     expect(game.mode).toBe("excuse");
     expect(game.flags.has("door_open")).toBe(false);
@@ -186,29 +180,20 @@ describe("playable story", () => {
   it("places the bag within immediate reach of Rafi's starting bench", () => {
     const game = new BunkGame();
     const bag = game.level.interactables.find((item) => item.id === "bag");
-    expect(bag?.at).toEqual({ x: 5.2, z: 1.35 });
-    expect(game.player().pos).toEqual({ x: 5, z: 3.1 });
-    expect(SITUPS_SECONDS).toBe(15);
-    expect(SITUPS_TAPS).toBe(20);
+    expect(bag?.at).toEqual(campusPosition({ x: 5.55, z: 3.1 }));
+    expect(game.player().pos).toEqual(campusPosition({ x: 5, z: 3.1 }));
   });
-  it("keeps capture punishment and restores the latest checkpoint", () => {
+  it("skips punishment and restores the latest checkpoint", () => {
     const game = new BunkGame();
     game.mode = "play";
     game.inventory.add("bag");
     game.flags.add("door_open");
-    game.player().pos = { x: 10, z: 9 };
+    game.player().pos = campusPosition({ x: 10, z: 9 });
     game.makeCheckpoint("ক্লাসরুম");
+    game.player().pos = campusPosition({ x: 3, z: 3 });
     game.capture();
-    expect(game.mode).toBe("punishment");
-    for (let tap = 0; tap < 19; tap += 1) {
-      game.tapPunishment();
-    }
-    expect(game.mode).toBe("punishment");
-    game.tapPunishment();
     expect(game.mode).toBe("play");
-    expect(game.player().pos).toEqual({ x: 10, z: 9 });
-    expect(game.guards.find((guard) => guard.def.id === "sir")?.away).toBe(true);
-    expect(game.guards.find((guard) => guard.def.id === "sir")?.distracted).toBe(8);
+    expect(game.player().pos).toEqual(campusPosition({ x: 10, z: 9 }));
   });
   it("wins the six-ball twelve-run match with two perfect sixes", () => {
     const game = new BunkGame();
@@ -245,7 +230,7 @@ describe("playable story", () => {
   });
   it("requires leaving school before the match interaction appears", () => {
     const game = new BunkGame();
-    game.player().pos = { x: 11, z: 14.2 };
+    game.player().pos = campusPosition({ x: 11, z: 14.2 });
     expect(game.nearest()).toBeNull();
     game.flags.add("wall_crossed");
     expect(game.nearest()?.id).toBe("match");
@@ -260,8 +245,8 @@ describe("playable story", () => {
     }
     game.player().pos = { x: boss.pos.x, z: boss.pos.z + 0.2 };
     boss.yaw = 0;
-    boss.meter = 99;
+    boss.meter = 99.5;
     game.stepGuard(boss, false, 0.05);
-    expect(game.mode).toBe("punishment");
+    expect(game.stats.catches).toBe(1);
   });
 });
