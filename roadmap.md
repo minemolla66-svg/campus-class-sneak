@@ -1,5 +1,10 @@
 # Class Bunk remaining-work delivery
 
+## Vehicle analytics request
+
+- [ ] Track boarding, exiting, braking and bell/horn use by vehicle type in existing actions.
+- [ ] Validate the four event schemas, action tests and browser controls; save and publish.
+
 ## Active delivery
 
 - [x] Replace repeated punishment with instant checkpoint recovery and a safe recovery window; centralize forgiving teacher timing.
@@ -53,3 +58,8 @@ The attached plan schedules levels 6–20 and online multiplayer as subsequent c
 
 - [x] Pinch (two fingers) or mouse wheel zooms the chase camera closer or farther.
 - [ ] Car hood view — the game has no drivable cars yet.
+
+## Football request
+
+- [ ] Add playable football on the field with a ball, goals, scoring and game controls.
+- [ ] Verify football rules, field interaction and existing vehicle analytics; save and publish.

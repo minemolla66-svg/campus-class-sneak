@@ -10,6 +10,7 @@ import { computeStars } from "../sim/progress";
 import type { GameInput } from "../sim/input";
 import { stickInput, STICK_RADIUS } from "../sim/input";
 import type { CharId, ExcuseId } from "../sim/types";
+import { FOOTBALL_SHOTS, FootballGame } from "../sim/football";
 
 const NAMES: Record<CharId, string> = { rafi: "রাফি", fatik: "ফটিক", tunu: "টুনু", motu: "বাবু", nira: "নীরা" };
 const EXCUSES: Record<ExcuseId, string> = { bathroom: "বাথরুম যাব", water: "পানি খেতে যাব", stomach: "পেট ব্যথা", library: "লাইব্রেরি থেকে বই আনব", father: "বাবা গেটে এসেছেন", lab: "ল্যাবে যাব" };
@@ -39,7 +40,7 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
     const timer = window.setInterval(() => {
       refresh((value) => value + 1);
       if (marker.current !== null) {
-        marker.current.style.left = `${game.cricket.marker * 100}%`;
+        marker.current.style.left = `${(game.mode === "football" ? game.football.marker : game.cricket.marker) * 100}%`;
       }
       if (saveMode.current !== game.mode) {
         saveMode.current = game.mode;
@@ -130,6 +131,12 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
         {cricket.finished && <div className="dialog-actions"><p>{cricket.won ? "জিতে গেছি! এবার ঘণ্টার আগে ফিরি।" : "ম্যাচ হারলেও অভিযান শেষ নয়।"}</p>{!cricket.won && <Button onClick={() => { cricket.retries += 1; game.startMatch(); }}>সহজ লক্ষ্য নিয়ে আবার <RotateCcw /></Button>}<Button variant={cricket.won ? "default" : "outline"} onClick={() => { game.returnToClass(); }}>ক্লাসে ফেরো <ArrowRight /></Button></div>}
       </section>}
 
+      {game.mode === "football" && <section className="cricket-panel" role="dialog" aria-label="ফুটবল ম্যাচ">
+        <div className="scoreboard"><div><small>মহল্লা ফুটবল</small><strong>{bangla(game.football.goals)} গোল</strong></div><div><small>শট বাকি</small><strong>{bangla(FOOTBALL_SHOTS - game.football.shots)}</strong></div></div>
+        <div className="cricket-result" role="status">{game.football.finished ? `ম্যাচ শেষ · ${bangla(game.football.goals)}/${bangla(FOOTBALL_SHOTS)} গোল` : game.football.result}</div>
+        {!game.football.finished && <><div className="timing-bar"><span ref={marker} className="timing-marker" /></div><div className="shot-buttons"><Button variant="outline" disabled={game.football.shooting} onClick={() => { game.shootFootball(-1); }}><ArrowRight className="rotate-180" />বাঁয়ে শট</Button><Button variant="secondary" disabled={game.football.shooting} onClick={() => { game.shootFootball(0); }}>সোজা শট</Button><Button disabled={game.football.shooting} onClick={() => { game.shootFootball(1); }}>ডানে শট<ArrowRight /></Button></div></>}
+        <div className="dialog-actions">{game.football.finished && <Button onClick={() => { game.football = new FootballGame(); }}>আবার খেলো<RotateCcw /></Button>}<Button variant="ghost" onClick={() => { game.leaveFootball(); }}>মাঠে ফিরো<X /></Button></div>
+      </section>}
       {game.mode === "complete" && <section className="story-panel" role="dialog" aria-label="লেভেল সম্পন্ন"><div className="story-eyebrow"><Check size={15} /> ঘণ্টার আগেই ফিরে এসেছ!</div><h2>স্যার কিছুই টের পাননি।</h2><div className="star-rewards">{stars.map((earned, index) => <Star key={index} fill={earned ? "currentColor" : "none"} />)}</div><p>+{bangla(game.level.coins)} কয়েন · আনলক: {game.level.unlock}{game.level.num === 4 ? "\nজব্বার স্যার ব্যাজ কুড়িয়ে বললেন: খেলা শুরু।" : ""}</p><div className="dialog-actions">{game.level.num < 5 && <Button onClick={() => { game.loadLevel(game.level.num + 1); }}>পরের লেভেল <ArrowRight /></Button>}<Button variant="outline" onClick={() => { game.loadLevel(game.level.num); }}>আবার খেলো <RotateCcw /></Button></div></section>}
       {game.mode === "failed" && <section className="story-panel" role="dialog" aria-label="সময় শেষ"><div className="story-eyebrow"><Bell size={15} /> ঘণ্টা পড়ে গেছে</div><h2>বেঞ্চটা খালি কেন?</h2><p>স্যার নাম ডাকছেন। এবার আরও দ্রুত ফেরার রাস্তা খুঁজতে হবে।</p><div className="dialog-actions"><Button onClick={() => { game.loadLevel(game.level.num); }}>আবার চেষ্টা <RotateCcw /></Button></div></section>}
       {game.caughtFlash > 0 && <div className="caught-flash" role="alert">ধরা পড়েছ!</div>}

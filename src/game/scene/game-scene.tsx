@@ -22,6 +22,8 @@ import type { ScenePalette } from "./palette";
 import { CityEnvironment, CityPedestrian } from "./city-environment";
 import { adjustQuality, initialQuality, RENDER_QUALITY } from "./quality";
 import type { QualityTier } from "./quality";
+import { FootballField } from "./football-field";
+import { FOOTBALL_SPOT } from "../sim/football";
 
 interface SceneProps {
   game: BunkGame;
@@ -293,7 +295,10 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange, 
       }
     }
     const follow = ready.current ? 1 - Math.exp(-CAMERA_FOLLOW * dt) : 1;
-    if (matchMode) {
+    if (game.mode === "football") {
+      eye.current.set(FOOTBALL_SPOT.x, 2.8, FOOTBALL_SPOT.z + 5.5);
+      aim.current.set(FOOTBALL_SPOT.x, 1, FOOTBALL_SPOT.z - 8);
+    } else if (matchMode) {
       cameraTarget.current.set(matchX, 0.5, matchZ + 0.8);
       eyeTarget.current.set(matchX, 2.6, matchZ - 3.6);
       aim.current.lerp(cameraTarget.current, follow);
@@ -390,6 +395,7 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange, 
         );
       })}
       {game.level.num === 6 && <CityEnvironment palette={palette} quality={quality} playerPosition={game.player().pos} />}
+      {game.level.num === 6 && <FootballField game={game} palette={palette} />}
       {game.level.barriers.filter((barrier) => barrier.render !== false).map((barrier) => barrier.look === "door"
         ? <Door key={barrier.id} barrier={barrier} palette={palette} hingeRef={(node) => { if (node === null) { barrierRefs.current.delete(barrier.id); } else { barrierRefs.current.set(barrier.id, node); } }} />
         : <group key={barrier.id} ref={(node) => { if (node !== null) { barrierRefs.current.set(barrier.id, node); } }}><Wall barrier={barrier} palette={palette} /></group>)}

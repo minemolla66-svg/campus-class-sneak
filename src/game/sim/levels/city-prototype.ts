@@ -49,6 +49,7 @@ export const CITY_PROTOTYPE: LevelDef = {
     { id: "city_rickshaw", at: v(147, 154), label: "রিকশায় ওঠো", vehicle: "rickshaw", setFlags: ["city_rickshaw_taken"], once: true, radius: 2 },
     { id: "city_motorcycle", at: v(153, 154), label: "মোটরবাইকে ওঠো", vehicle: "motorcycle", setFlags: ["city_motorcycle_taken"], once: true, radius: 2 },
     { id: "city_match", at: districtPosition("cricket"), label: "পাড়ার ক্রিকেট ম্যাচ খেলো", startMatch: true, setFlags: ["city_match_played"] },
+    { id: "city_football", at: districtPosition("field"), label: "ফুটবল খেলো", startFootball: true, radius: 3 },
   ],
   triggers: ["market", "river", "railway", "park", "cricket"].flatMap((kind) => getCityChunkGrid().filter((chunk) => chunk.kind === kind).map((chunk) => ({ id: `visit-${kind}`, rect: r(chunk.center.x - 8, chunk.center.z - 8, chunk.center.x + 8, chunk.center.z + 8), setFlags: [`visited_${kind}`] }))),
   guards: [],

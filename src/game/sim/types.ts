@@ -125,6 +125,7 @@ export interface Interactable {
   teleport?: Vec2;
   sendChar?: { char: CharId; to: Vec2 };
   startMatch?: boolean;
+  startFootball?: boolean;
   seat?: boolean;
   vehicle?: VehicleKind;
   noise?: { radius: number; amount: number };

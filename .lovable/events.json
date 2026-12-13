@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "events": {
+    "project.vehicle_bell_horn_rung": {
+      "event_schema_version": 1,
+      "description": "A player successfully rings the vehicle bell or horn.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "vehicle_type": {
+            "enum": [
+              "bike",
+              "rickshaw",
+              "motorcycle",
+              "car"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_type"
+        ],
+        "type": "object"
+      }
+    },
+    "project.vehicle_boarded": {
+      "event_schema_version": 1,
+      "description": "A player successfully boards a vehicle, initially or after parking it.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "vehicle_type": {
+            "enum": [
+              "bike",
+              "rickshaw",
+              "motorcycle",
+              "car"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_type"
+        ],
+        "type": "object"
+      }
+    },
+    "project.vehicle_braked": {
+      "event_schema_version": 1,
+      "description": "A player applies vehicle braking using touch, keyboard, or reverse input; once per hold, not per frame.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "vehicle_type": {
+            "enum": [
+              "bike",
+              "rickshaw",
+              "motorcycle",
+              "car"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_type"
+        ],
+        "type": "object"
+      }
+    },
+    "project.vehicle_exited": {
+      "event_schema_version": 1,
+      "description": "A player successfully exits a vehicle using the vehicle control.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "vehicle_type": {
+            "enum": [
+              "bike",
+              "rickshaw",
+              "motorcycle",
+              "car"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_type"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}

@@ -11,12 +11,13 @@ import { alertLevel, CHASE_GIVE_UP_SECONDS, clampMeter, FACE_TO_FACE_RANGE, RECO
 import { playGameSound, resetGameAudio, unlockGameAudio } from "./audio";
 import type { CharId, DialogChoice, ExcuseId, GuardDef, Interactable, ItemId, LevelDef, Move, Phase, Vec2, VehicleKind } from "./types";
 import { VEHICLE_SPECS } from "./vehicles";
+import { FootballGame } from "./football";
 
 export const WALK_SPEED = 2.5;
 export const RUN_SPEED = 4.6;
 export const CROUCH_SPEED = 1.25;
 export const PLAYER_RADIUS = 0.2;
-export type GameMode = "planning" | "play" | "dialog" | "excuse" | "acting" | "match" | "complete" | "failed";
+export type GameMode = "planning" | "play" | "dialog" | "excuse" | "acting" | "match" | "football" | "complete" | "failed";
 
 export interface Person {
   id: CharId;
@@ -98,6 +99,7 @@ export class BunkGame {
   vehicle: "none" | VehicleKind = "none";
   parkedVehicle: { kind: VehicleKind; pos: Vec2 } | null = null;
   vehicleSpeed = 0;
+  brakingVehicle: VehicleKind | null = null;
   cameraMode: "chase" | "bonnet" | "first_person" = "first_person";
   teacherWasWarned = false;
   excuseClock = 0;
@@ -111,6 +113,7 @@ export class BunkGame {
   stats: RunStats = { reachedMatch: false, wonMatch: false, maxMeter: 0, escapeSeconds: 0, sleeperWoke: false, catches: 0, routeRoof: false };
   save: SaveData = { ...EMPTY_SAVE, stars: {} };
   cricket: CricketState = this.freshMatch(0);
+  football = new FootballGame();
   rng: () => number = mulberry32(42);
 
   constructor() {
@@ -143,6 +146,7 @@ export class BunkGame {
     this.vehicle = "none";
     this.parkedVehicle = null;
     this.vehicleSpeed = 0;
+    this.brakingVehicle = null;
     this.cameraMode = "first_person";
     this.cameraYaw = 0;
     this.cameraPitch = 0;
@@ -158,6 +162,7 @@ export class BunkGame {
     this.party = this.level.team.map((id) => ({ id, pos: { ...(this.level.spawns[id] ?? { x: 5, z: 1.3 }) }, yaw: Math.PI, joined: id === "rafi" || id === "fatik" || this.level.num === 5 }));
     this.selectedExcuse = this.level.excuses[0] ?? "bathroom";
     this.cricket = this.freshMatch(0);
+    this.football = new FootballGame();
     this.resetGuards();
     this.makeCheckpoint("ক্লাসরুম");
   }
@@ -269,6 +274,15 @@ export class BunkGame {
   }
 
   applyInteraction(item: Interactable): void {
+    if (item.startFootball === true) {
+      if (this.vehicle !== "none") {
+        this.notice("আগে যানবাহন থেকে নামো");
+        return;
+      }
+      this.football = new FootballGame();
+      this.mode = "football";
+      return;
+    }
     if (item.openBarrier !== undefined) {
       playGameSound("door");
     }
@@ -295,6 +309,7 @@ export class BunkGame {
       this.flags.add(`vehicle_taken_${item.id}`);
       this.cameraMode = item.vehicle === "car" ? "bonnet" : "chase";
       this.notice("যানবাহনে উঠেছ");
+      window["__lovableEvents"]?.track?.("project.vehicle_boarded", { vehicle_type: this.vehicle });
     }
     if (item.joinChar !== undefined) {
       const friend = this.party.find((person) => person.id === item.joinChar);
@@ -375,6 +390,7 @@ export class BunkGame {
     this.crouching = false;
     this.vehicle = "none";
     this.vehicleSpeed = 0;
+    this.brakingVehicle = null;
     this.cameraMode = "first_person";
     this.teacherPenalty = 0;
     this.recoverySafe = RECOVERY_SAFE_SECONDS;
@@ -408,15 +424,19 @@ export class BunkGame {
     }
     if (this.vehicle !== "none") {
       this.parkedVehicle = { kind: this.vehicle, pos: { ...this.player().pos } };
+      const vehicleType = this.vehicle;
       this.vehicle = "none";
       this.vehicleSpeed = 0;
+      this.brakingVehicle = null;
       this.velocity = { x: 0, z: 0 };
       this.cameraMode = "first_person";
+      window["__lovableEvents"]?.track?.("project.vehicle_exited", { vehicle_type: vehicleType });
       return;
     }
     if (this.parkedVehicle !== null && dist(this.player().pos, this.parkedVehicle.pos) <= 1.8) {
       this.vehicle = this.parkedVehicle.kind;
       this.cameraMode = this.vehicle === "car" ? "bonnet" : "chase";
+      window["__lovableEvents"]?.track?.("project.vehicle_boarded", { vehicle_type: this.vehicle });
     } else {
       this.notice("যানবাহনের কাছে যাও");
     }
@@ -427,6 +447,7 @@ export class BunkGame {
       return;
     }
     playGameSound("rickshaw");
+    window["__lovableEvents"]?.track?.("project.vehicle_bell_horn_rung", { vehicle_type: this.vehicle });
     for (const guard of this.guards) {
       if (dist(guard.pos, this.player().pos) < 5) {
         guard.yaw = angleTo(guard.pos, this.player().pos);
@@ -505,6 +526,20 @@ export class BunkGame {
     }
   }
 
+  shootFootball(direction: -1 | 0 | 1): void {
+    if (this.mode !== "football" || this.paused) {
+      return;
+    }
+    this.football.shoot(direction);
+  }
+
+  leaveFootball(): void {
+    if (this.mode === "football") {
+      this.mode = "play";
+      this.velocity = { x: 0, z: 0 };
+    }
+  }
+
   returnToClass(): void {
     this.stats.wonMatch = this.cricket.won;
     this.flags.add("match_won");
@@ -515,6 +550,7 @@ export class BunkGame {
     this.seated = false;
     this.vehicle = "none";
     this.vehicleSpeed = 0;
+    this.brakingVehicle = null;
     this.cameraMode = "first_person";
     this.mode = "play";
     this.resetGuards();
@@ -544,6 +580,14 @@ export class BunkGame {
     }
     this.caughtFlash = Math.max(0, this.caughtFlash - dt);
     this.messageTime = Math.max(0, this.messageTime - dt);
+    if (this.mode === "football") {
+      const goals = this.football.goals;
+      this.football.step(dt);
+      if (this.football.goals > goals) {
+        playGameSound("crowd");
+      }
+      return;
+    }
     if (this.mode === "match") {
       this.clock += dt;
       this.cricket.cooldown = Math.max(0, this.cricket.cooldown - dt);
@@ -585,6 +629,7 @@ export class BunkGame {
     let direction = movement;
     if (this.vehicle === "none") {
       this.vehicleSpeed = 0;
+      this.brakingVehicle = null;
     } else {
       const spec = VEHICLE_SPECS[this.vehicle];
       if (this.vehicleSpeed <= 0.05 && input.forward > 0) {
@@ -592,9 +637,15 @@ export class BunkGame {
       }
       if (input.brake === true || input.forward < 0) {
         this.vehicleSpeed = Math.max(0, this.vehicleSpeed - spec.braking * dt);
+        if (this.brakingVehicle !== this.vehicle) {
+          this.brakingVehicle = this.vehicle;
+          window["__lovableEvents"]?.track?.("project.vehicle_braked", { vehicle_type: this.vehicle });
+        }
       } else if (input.forward > 0) {
+        this.brakingVehicle = null;
         this.vehicleSpeed = Math.min(spec.maxSpeed, this.vehicleSpeed + input.forward * spec.acceleration * dt);
       } else {
+        this.brakingVehicle = null;
         this.vehicleSpeed = Math.max(0, this.vehicleSpeed - spec.coasting * dt);
       }
       this.player().yaw -= input.right * spec.steering * Math.min(1, this.vehicleSpeed / 3) * dt;
