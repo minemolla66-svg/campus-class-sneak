@@ -36,6 +36,7 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
   const [helpOpen, setHelpOpen] = useState(false);
   const marker = useRef<HTMLSpanElement>(null);
   const saveMode = useRef(game.mode);
+  const savedCoins = useRef(game.save.coins);
   useEffect(() => {
     const timer = window.setInterval(() => {
       refresh((value) => value + 1);
@@ -48,12 +49,16 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
           onSave();
         }
       }
+      if (savedCoins.current !== game.save.coins) {
+        savedCoins.current = game.save.coins;
+        onSave();
+      }
     }, 90);
     return () => { window.clearInterval(timer); };
   }, [game, onSave]);
 
   const objective = game.objective();
-  const meter = Math.max(game.teacherPenalty, ...game.guards.map((guard) => guard.meter));
+  const meter = Math.max(game.teacherPenalty, game.wanted, ...game.guards.map((guard) => guard.meter));
   const alert = alertLevel(meter);
   const nearest = game.nearest();
   const interactionLabel = nearest?.seat === true && game.level.num === 1 && game.phase === "escape" && game.seated
@@ -78,7 +83,7 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
       <section className="mission-hud">
         <div className="mission-top"><span>{game.level.num === CITY_PROTOTYPE.num ? "মোবাইল সিটি স্যান্ডবক্স" : `অধ্যায় ১ · লেভেল ${bangla(game.level.num)}`}</span><span>{game.level.num === CITY_PROTOTYPE.num ? "ফ্রি রোম" : <>{game.phase === "return" ? <Bell size={12} /> : <BookOpen size={12} />} {game.phase === "return" ? timeLabel(Math.max(0, game.level.returnTime - game.returnClock)) : `ধাপ ${bangla(game.objective().index + 1)}/${bangla(game.objective().total)}`}</>}</span></div>
         <h2>{game.level.title}</h2>
-        <p>{game.level.num === CITY_PROTOTYPE.num && actionsVisible ? "রাস্তা, পথচারী ও ক্রিকেট পার্ক ঘুরে দেখো" : game.mode === "planning" ? game.level.subtitle : objective.text}</p>
+        <p>{game.raceActive ? `সাইকেল রেস · চেকপয়েন্ট ${bangla(game.raceCheckpoint + 1)}/৩ · ${timeLabel(game.raceClock)}` : game.activeMission === "bike_delivery" ? "সাইড-মিশন · সাইকেলটা গলির মাথায় পৌঁছে দাও" : game.activeMission === "ball_rescue" ? "সাইড-মিশন · দেয়াল টপকে বল উদ্ধার করো" : game.level.num === CITY_PROTOTYPE.num && actionsVisible ? "বাজার, নদীঘাট ও চায়ের দোকান ঘুরে দেখো" : game.mode === "planning" ? game.level.subtitle : objective.text}</p>
         {game.level.num !== CITY_PROTOTYPE.num && <div className="mission-step">{Array.from({ length: objective.total }, (_, index) => <span key={index} className={index < objective.index ? "done" : ""} />)}</div>}
       </section>
       <MiniMap game={game} />
@@ -88,7 +93,8 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
         {game.cameraMode === "first_person" && <div className="camera-reticle" aria-hidden="true"><span /></div>}
         {nearest !== null && <div className="interact-label"><Button onClick={() => { game.interact(); }}><Hand />{interactionLabel}</Button></div>}
         <div className="game-toolbar">
-          {game.level.num !== CITY_PROTOTYPE.num && <div className={`suspicion-hud alert-${alert}`}><div className="label"><span><Eye size={12} /> সন্দেহ মিটার</span><strong>{ALERT_LABEL[alert]} · {bangla(Math.round(meter))}%</strong></div><div className="suspicion-track"><progress max={100} value={meter} aria-label="সন্দেহ মিটার" /></div></div>}
+          <div className={`suspicion-hud alert-${alert}`}><div className="label"><span><Eye size={12} /> {game.level.num === CITY_PROTOTYPE.num ? "ওয়ান্টেড" : "সন্দেহ মিটার"}</span><strong>{ALERT_LABEL[alert]} · {bangla(Math.round(meter))}%</strong></div><div className="suspicion-track"><progress max={100} value={meter} aria-label={game.level.num === CITY_PROTOTYPE.num ? "ওয়ান্টেড মিটার" : "সন্দেহ মিটার"} /></div></div>
+          <div className="stamina-hud"><span>স্ট্যামিনা</span><progress max={100} value={game.stamina} aria-label="স্ট্যামিনা" /></div>
           <Joystick touch={touch} />
           <div className="party-toolbar">{game.party.map((person) => <Button key={person.id} variant="secondary" className={game.active === person.id ? "active" : ""} disabled={!person.joined} title={NAMES[person.id]} aria-label={`${NAMES[person.id]} বেছে নাও`} onClick={() => { game.active = person.id; }}>{AVATARS[person.id]}</Button>)}</div>
           <div className="action-toolbar">
@@ -137,6 +143,18 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
         {!game.football.finished && <><div className="timing-bar"><span ref={marker} className="timing-marker" /></div><div className="shot-buttons"><Button variant="outline" disabled={game.football.shooting} onClick={() => { game.shootFootball(-1); }}><ArrowRight className="rotate-180" />বাঁয়ে শট</Button><Button variant="secondary" disabled={game.football.shooting} onClick={() => { game.shootFootball(0); }}>সোজা শট</Button><Button disabled={game.football.shooting} onClick={() => { game.shootFootball(1); }}>ডানে শট<ArrowRight /></Button></div></>}
         <div className="dialog-actions">{game.football.finished && <Button onClick={() => { game.football = new FootballGame(); }}>আবার খেলো<RotateCcw /></Button>}<Button variant="ghost" onClick={() => { game.leaveFootball(); }}>মাঠে ফিরো<X /></Button></div>
       </section>}
+      {game.mode === "carrom" && <section className="cricket-panel" role="dialog" aria-label="ক্যারম খেলা">
+        <div className="story-eyebrow">চায়ের টং · ক্যারম</div>
+        <div className="scoreboard"><div><small>পকেটে গুটি</small><strong>{bangla(game.carrom.score)}/৩</strong></div><div><small>স্ট্রাইক</small><strong>{bangla(game.carrom.shots)}/৮</strong></div></div>
+        <div className="cricket-result" role="status">{game.carrom.result}</div>
+        <div className="carrom-board" aria-label="ক্যারম বোর্ড"><span /><span /><span /><span /><i /><i /><i /></div>
+        {(game.carrom.score < 3 && game.carrom.shots < 8) && <div className="shot-buttons"><Button variant="outline" onClick={() => { game.strikeCarrom(-1); }}>বাঁ পকেট</Button><Button variant="secondary" onClick={() => { game.strikeCarrom(0); }}>সোজা স্ট্রাইক</Button><Button onClick={() => { game.strikeCarrom(1); }}>ডান পকেট</Button></div>}
+        <div className="dialog-actions">{(game.carrom.score >= 3 || game.carrom.shots >= 8) && <Button onClick={() => { game.carrom = { score: 0, shots: 0, result: "পকেটে গুটি ফেলো!" }; }}>আবার খেলো<RotateCcw /></Button>}<Button variant="ghost" onClick={() => { game.leaveCarrom(); }}>খেলা ছাড়ো<X /></Button></div>
+      </section>}
+      {game.mode === "ferry" && <section className="story-panel" role="dialog" aria-label="খেয়া নৌকা">
+        <div className="story-eyebrow">নদীর ঘাট · খেয়া</div><h2>নদী পার হবে?</h2><p>খেয়া ভাড়া ৫ কয়েন। ওপারের ঘাটে নামিয়ে দেবে।</p>
+        <div className="dialog-actions"><Button onClick={() => { game.crossFerry(); }}>খেয়ায় ওঠো · ৫ কয়েন<ArrowRight /></Button><Button variant="ghost" onClick={() => { game.leaveFerry(); }}>এখন নয়<X /></Button></div>
+      </section>}
       {game.mode === "complete" && <section className="story-panel" role="dialog" aria-label="লেভেল সম্পন্ন"><div className="story-eyebrow"><Check size={15} /> ঘণ্টার আগেই ফিরে এসেছ!</div><h2>স্যার কিছুই টের পাননি।</h2><div className="star-rewards">{stars.map((earned, index) => <Star key={index} fill={earned ? "currentColor" : "none"} />)}</div><p>+{bangla(game.level.coins)} কয়েন · আনলক: {game.level.unlock}{game.level.num === 4 ? "\nজব্বার স্যার ব্যাজ কুড়িয়ে বললেন: খেলা শুরু।" : ""}</p><div className="dialog-actions">{game.level.num < 5 && <Button onClick={() => { game.loadLevel(game.level.num + 1); }}>পরের লেভেল <ArrowRight /></Button>}<Button variant="outline" onClick={() => { game.loadLevel(game.level.num); }}>আবার খেলো <RotateCcw /></Button></div></section>}
       {game.mode === "failed" && <section className="story-panel" role="dialog" aria-label="সময় শেষ"><div className="story-eyebrow"><Bell size={15} /> ঘণ্টা পড়ে গেছে</div><h2>বেঞ্চটা খালি কেন?</h2><p>স্যার নাম ডাকছেন। এবার আরও দ্রুত ফেরার রাস্তা খুঁজতে হবে।</p><div className="dialog-actions"><Button onClick={() => { game.loadLevel(game.level.num); }}>আবার চেষ্টা <RotateCcw /></Button></div></section>}
       {game.caughtFlash > 0 && <div className="caught-flash" role="alert">ধরা পড়েছ!</div>}
@@ -144,7 +162,7 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
 
       {game.paused && !levelsOpen && !helpOpen && <div className="level-overlay"><section className="level-panel" role="dialog" aria-label="বিরতি"><header><h2>একটু বিরতি</h2><Button variant="ghost" size="icon" aria-label="খেলা চালাও" onClick={() => { game.paused = false; }}><X /></Button></header><div className="dialog-actions"><Button onClick={() => { game.paused = false; }}>খেলা চালাও <Play /></Button><Button variant="outline" onClick={() => { game.loadLevel(game.level.num); }}>লেভেল আবার শুরু <RotateCcw /></Button></div></section></div>}
       {levelsOpen && <div className="level-overlay"><section className="level-panel" role="dialog" aria-label="লেভেল তালিকা"><header><h2>প্রথম পালানো</h2><Button variant="ghost" size="icon" aria-label="লেভেল তালিকা বন্ধ" onClick={() => { game.paused = false; setLevelsOpen(false); }}><X /></Button></header><div className="level-list">{FIRST_LEVELS.map((level) => <Button key={level.num} variant="outline" disabled={level.num > game.save.unlocked} onClick={() => { game.loadLevel(level.num); setLevelsOpen(false); }}><span className="level-number">{bangla(level.num)}</span><span className="level-info">{level.title}<small>{level.subtitle}</small></span>{level.num > game.save.unlocked ? <Lock /> : <span className="level-stars">{(game.save.stars[String(level.num)] ?? [false, false, false]).map((earned, index) => <Star key={index} fill={earned ? "currentColor" : "none"} />)}</span>}</Button>)}</div><h3>স্যান্ডবক্স</h3><div className="level-list"><Button variant="outline" onClick={() => { game.loadLevel(CITY_PROTOTYPE.num); setLevelsOpen(false); }}><span className="level-number">🏙️</span><span className="level-info">{CITY_PROTOTYPE.title}<small>{CITY_PROTOTYPE.subtitle}</small></span></Button></div></section></div>}
-      {helpOpen && <div className="level-overlay"><section className="level-panel" role="dialog" aria-label="কন্ট্রোল"><header><h2>কন্ট্রোল</h2><Button variant="ghost" size="icon" aria-label="কন্ট্রোল বন্ধ" onClick={() => { setHelpOpen(false); }}><X /></Button></header><p>হাঁটা: W A S D / তীরচিহ্ন / জয়স্টিক</p><p>দৌড়: Shift / জয়স্টিক পুরো টানো</p><p>লুকানো: C / চোখের বোতাম</p><p>দরজা, দেয়াল, জিনিস: E / হাতের বোতাম</p>      <p>সাইকেল: F / সাইকেলের বোতাম · ব্রেক: Space / ব্রেক বোতাম · সামনের ক্যামেরা: V</p><p>ক্রিকেট: ১ সিঙ্গেল · ২ চার · ৩ ছক্কা</p><p>বিরতি: Escape</p></section></div>}
+      {helpOpen && <div className="level-overlay"><section className="level-panel" role="dialog" aria-label="কন্ট্রোল"><header><h2>কন্ট্রোল</h2><Button variant="ghost" size="icon" aria-label="কন্ট্রোল বন্ধ" onClick={() => { setHelpOpen(false); }}><X /></Button></header><p>হাঁটা: W A S D / তীরচিহ্ন / জয়স্টিক</p><p>দৌড়: Shift / জয়স্টিক পুরো টানো · সিঙ্গাড়া, বিস্কুট বা আইসক্রিমে স্ট্যামিনা ফেরে</p><p>লুকানো: C / চোখের বোতাম · চায়ের বেঞ্চ বা ভ্যানের কাছে E চাপো</p><p>দরজা, দেয়াল, জিনিস: E / হাতের বোতাম</p><p>সাইকেল: F / সাইকেলের বোতাম · ব্রেক: Space / ব্রেক বোতাম · বেল/হর্ন: H</p><p>ক্রিকেট: ১ সিঙ্গেল · ২ চার · ৩ ছক্কা · ক্যারম/খেয়া: পর্দার বোতাম</p><p>বিরতি: Escape</p></section></div>}
     </div>
   </>;
 }

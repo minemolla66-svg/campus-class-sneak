@@ -15,10 +15,10 @@ import type { ScenePalette } from "./palette";
 import { SceneLabel } from "./label";
 
 const TRAFFIC = [
-  { axis: "x", speed: 3.2, lane: 17.1, offset: 0, direction: 1, color: "#3d8d9f" },
-  { axis: "x", speed: 2.6, lane: 18.9, offset: 15, direction: -1, color: "#c75d50" },
-  { axis: "z", speed: 2.1, lane: 20.8, offset: 9, direction: 1, color: "#d3a64b" },
-  { axis: "z", speed: 2.4, lane: 23.2, offset: 26, direction: -1, color: "#718186" },
+  { axis: "x", speed: 3.2, lane: 17.1, offset: 0, direction: 1, color: "#3d8d9f", kind: "car" },
+  { axis: "x", speed: 2.6, lane: 18.9, offset: 15, direction: -1, color: "#c75d50", kind: "rickshaw" },
+  { axis: "z", speed: 2.1, lane: 20.8, offset: 9, direction: 1, color: "#d3a64b", kind: "van" },
+  { axis: "z", speed: 2.4, lane: 23.2, offset: 26, direction: -1, color: "#718186", kind: "bike" },
 ];
 
 const PEDESTRIANS = [
@@ -31,6 +31,9 @@ interface CityEnvironmentProps {
   palette: ScenePalette;
   quality: QualityTier;
   playerPosition: Vec2;
+  gameClock: number;
+  bellAt: Vec2 | null;
+  bellUntil: number;
 }
 
 function CityChunkStreamer({ playerPosition, quality }: { playerPosition: Vec2; quality: QualityTier }): ReactElement {
@@ -80,7 +83,7 @@ function CityChunkWorld({ chunk, quality }: { chunk: CityChunk; quality: Quality
   </group>;
 }
 
-export function CityEnvironment({ palette, quality, playerPosition }: CityEnvironmentProps): ReactElement {
+export function CityEnvironment({ palette, quality, playerPosition, gameClock, bellAt, bellUntil }: CityEnvironmentProps): ReactElement {
   const cars = useRef<Array<Group | null>>([]);
   const pedestrians = useRef<Array<Group | null>>([]);
   const pedestrianCount = quality === "low" ? 1 : quality === "medium" ? 2 : 3;
@@ -88,11 +91,13 @@ export function CityEnvironment({ palette, quality, playerPosition }: CityEnviro
 
   useFrame(({ clock }) => {
     const time = clock.elapsedTime;
+    const originX = Math.floor(playerPosition.x / 60) * 60;
+    const originZ = Math.floor(playerPosition.z / 60) * 60;
     TRAFFIC.slice(0, trafficCount).forEach((car, index) => {
       const group = cars.current[index];
       if (group !== null && group !== undefined) {
         const distance = (time * car.speed + car.offset) % (car.axis === "x" ? 52 : 44) - 4;
-        group.position.set(car.axis === "x" ? distance : car.lane, 0, car.axis === "x" ? car.lane : distance);
+        group.position.set(car.axis === "x" ? originX + distance : originX + car.lane, 0, car.axis === "x" ? originZ + car.lane : originZ + distance);
         group.rotation.y = car.axis === "x"
           ? car.direction === 1 ? Math.PI / 2 : -Math.PI / 2
           : car.direction === 1 ? 0 : Math.PI;
@@ -102,8 +107,12 @@ export function CityEnvironment({ palette, quality, playerPosition }: CityEnviro
       const group = pedestrians.current[index];
       if (group !== null && group !== undefined) {
         const distance = (time * 0.72 + pedestrian.offset) % 40;
-        group.position.set(pedestrian.direction === 1 ? distance + 2 : 42 - distance, 0, pedestrian.lane);
-        group.rotation.y = pedestrian.direction === 1 ? Math.PI / 2 : -Math.PI / 2;
+        const x = originX + (pedestrian.direction === 1 ? distance + 2 : 42 - distance);
+        const z = originZ + pedestrian.lane;
+        const startled = bellAt !== null && gameClock < bellUntil && Math.hypot(x - bellAt.x, z - bellAt.z) < 12;
+        const sidestep = startled ? (z < bellAt.z ? -1 : 1) * 2.4 : 0;
+        group.position.set(x, 0, z + sidestep);
+        group.rotation.y = startled ? (z < bellAt.z ? -Math.PI / 2 : Math.PI / 2) : pedestrian.direction === 1 ? Math.PI / 2 : -Math.PI / 2;
       }
     });
   });
@@ -113,11 +122,28 @@ export function CityEnvironment({ palette, quality, playerPosition }: CityEnviro
     <CityRoads palette={palette} />
     {CITY_BUILDINGS.map((building) => <CityBuilding key={building.id} building={building} />)}
     {TRAFFIC.slice(0, trafficCount).map((car, index) => <group key={`traffic-${index}`} ref={(node) => { cars.current[index] = node; }}>
-      <CityCar color={car.color} />
+      <CityTrafficVehicle kind={car.kind} color={car.color} />
     </group>)}
     {PEDESTRIANS.slice(0, pedestrianCount).map((person, index) => <group key={`pedestrian-${index}`} ref={(node) => { pedestrians.current[index] = node; }}>
       <CityPedestrian color={person.color} walking />
     </group>)}
+  </group>;
+}
+
+function CityTrafficVehicle({ kind, color }: { kind: string; color: string }): ReactElement {
+  if (kind === "car") {
+    return <CityCar color={color} />;
+  }
+  if (kind === "bike") {
+    return <group>
+      {[-0.55, 0.55].map((z) => <mesh key={z} position={[0, 0.25, z]} rotation-y={Math.PI / 2}><torusGeometry args={[0.24, 0.035, 6, 12]} /><meshStandardMaterial color="#252b2d" /></mesh>)}
+      <mesh position-y={0.62}><boxGeometry args={[0.1, 0.45, 0.1]} /><meshStandardMaterial color={color} /></mesh>
+      <mesh position={[0, 0.9, 0]}><sphereGeometry args={[0.17, 8, 8]} /><meshStandardMaterial color="#bd957e" /></mesh>
+    </group>;
+  }
+  return <group>
+    <mesh position-y={kind === "van" ? 0.62 : 0.55} castShadow><boxGeometry args={kind === "van" ? [1.35, 1.15, 2.2] : [1.1, 0.7, 1.6]} /><meshStandardMaterial color={color} roughness={0.64} /></mesh>
+    {[-1, 1].map((side) => <mesh key={side} position={[side * 0.58, 0.28, 0]} rotation-z={Math.PI / 2}><cylinderGeometry args={[0.22, 0.22, 0.12, 10]} /><meshStandardMaterial color="#252b2d" /></mesh>)}
   </group>;
 }
 
