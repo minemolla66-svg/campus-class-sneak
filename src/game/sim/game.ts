@@ -9,15 +9,23 @@ import type { RunStats, SaveData } from "./progress";
 import { stepMotion } from "./physics";
 import { alertLevel, CHASE_GIVE_UP_SECONDS, clampMeter, FACE_TO_FACE_RANGE, RECOVERY_SAFE_SECONDS, SUSPICION, suspicionRate, TEACHER_CYCLE_SECONDS, TEACHER_WARNING_SECONDS, TEACHER_WRITES_SECONDS } from "./suspicion";
 import { playGameSound, resetGameAudio, unlockGameAudio } from "./audio";
-import type { CharId, DialogChoice, ExcuseId, GuardDef, Interactable, ItemId, LevelDef, Move, Phase, Vec2, VehicleKind } from "./types";
+import type { CharId, DialogChoice, ExcuseId, GuardDef, Interactable, ItemId, LevelDef, Move, Phase, SideMission, Vec2, VehicleKind } from "./types";
 import { VEHICLE_SPECS } from "./vehicles";
 import { FootballGame } from "./football";
+import { getCityChunk } from "./city/chunk-grid";
 
 export const WALK_SPEED = 2.5;
 export const RUN_SPEED = 4.6;
 export const CROUCH_SPEED = 1.25;
 export const PLAYER_RADIUS = 0.2;
-export type GameMode = "planning" | "play" | "dialog" | "excuse" | "acting" | "match" | "football" | "complete" | "failed";
+const CITY_RACE_CHECKPOINTS: Array<Vec2> = [{ x: 150, z: 120 }, { x: 150, z: 75 }, { x: 150, z: 34 }];
+export type GameMode = "planning" | "play" | "dialog" | "excuse" | "acting" | "match" | "football" | "carrom" | "ferry" | "complete" | "failed";
+
+export interface CarromState {
+  score: number;
+  shots: number;
+  result: string;
+}
 
 export interface Person {
   id: CharId;
@@ -93,12 +101,22 @@ export class BunkGame {
   cameraPitch = 0;
   cameraZoom = 1;
   teacherPenalty = 0;
+  wanted = 0;
   caughtFlash = 0;
   seated = false;
   recoverySafe = 0;
   vehicle: "none" | VehicleKind = "none";
   parkedVehicle: { kind: VehicleKind; pos: Vec2 } | null = null;
   vehicleSpeed = 0;
+  stamina = 100;
+  bellAt: Vec2 | null = null;
+  bellUntil = 0;
+  activeMission: SideMission | null = null;
+  completedMissions = new Set<SideMission>();
+  raceActive = false;
+  raceClock = 0;
+  raceCheckpoint = 0;
+  carrom: CarromState = { score: 0, shots: 0, result: "পকেটে গুটি ফেলো!" };
   brakingVehicle: VehicleKind | null = null;
   cameraMode: "chase" | "bonnet" | "first_person" = "first_person";
   teacherWasWarned = false;
@@ -138,6 +156,7 @@ export class BunkGame {
     this.paused = false;
     this.crouching = false;
     this.teacherPenalty = 0;
+    this.wanted = 0;
     this.caughtFlash = 0;
     this.teacherWatching = false;
     this.teacherWarning = false;
@@ -146,6 +165,15 @@ export class BunkGame {
     this.vehicle = "none";
     this.parkedVehicle = null;
     this.vehicleSpeed = 0;
+    this.stamina = 100;
+    this.bellAt = null;
+    this.bellUntil = 0;
+    this.activeMission = null;
+    this.completedMissions.clear();
+    this.raceActive = false;
+    this.raceClock = 0;
+    this.raceCheckpoint = 0;
+    this.carrom = { score: 0, shots: 0, result: "পকেটে গুটি ফেলো!" };
     this.brakingVehicle = null;
     this.cameraMode = "first_person";
     this.cameraYaw = 0;
@@ -192,6 +220,16 @@ export class BunkGame {
   }
 
   objective(): Objective {
+    if (this.raceActive) {
+      return { text: "নদীর ঘাটে সাইকেল রেস", target: CITY_RACE_CHECKPOINTS[this.raceCheckpoint] ?? null, index: this.raceCheckpoint, total: CITY_RACE_CHECKPOINTS.length };
+    }
+    if (this.activeMission === "bike_delivery") {
+      return { text: "ফটিকের সাইকেল পৌঁছে দাও", target: { x: 150, z: 102 }, index: 0, total: 1 };
+    }
+    if (this.activeMission === "ball_rescue") {
+      const crossedWall = this.flags.has("ball_wall_crossed");
+      return { text: crossedWall ? "দেয়ালের ওপাশ থেকে বল কুড়াও" : "দেয়াল টপকে বলের কাছে যাও", target: crossedWall ? { x: 150, z: 112 } : { x: 150, z: 108 }, index: Number(crossedWall), total: 2 };
+    }
     const steps = this.phase === "escape" ? this.level.escapeSteps : this.level.returnSteps;
     const index = steps.findIndex((step) => !step.flags.every((flag) => this.flags.has(flag)));
     const step = steps[index];
@@ -205,7 +243,10 @@ export class BunkGame {
       && (item.requireFlags ?? []).every((flag) => this.flags.has(flag))
       && (item.requireItem === undefined || this.inventory.has(item.requireItem))
       && (item.requireChar === undefined || item.requireChar === this.active)
+      && (item.requireVehicle === undefined || item.requireVehicle === this.vehicle)
       && (item.requireGuardAway === undefined || this.guards.some((guard) => guard.def.id === item.requireGuardAway && (guard.away || guard.distracted > 0)))
+      && (item.missionStart === undefined || this.activeMission === null)
+      && (item.missionComplete === undefined || this.activeMission === item.missionComplete)
       && !(item.blockFlags ?? []).some((flag) => this.flags.has(flag));
   }
 
@@ -222,13 +263,18 @@ export class BunkGame {
       const locked = this.level.interactables.find((entry) => (entry.phase === undefined || entry.phase === this.phase)
         && dist(entry.at, this.player().pos) <= (entry.radius ?? 1.2)
         && (!(entry.requireFlags ?? []).every((flag) => this.flags.has(flag))
-          || (entry.requireItem !== undefined && !this.inventory.has(entry.requireItem))));
+          || (entry.requireItem !== undefined && !this.inventory.has(entry.requireItem))
+          || (entry.requireVehicle !== undefined && entry.requireVehicle !== this.vehicle)));
       if (locked === undefined) {
         this.notice("আরও কাছে যাও");
       } else if ((locked.requireFlags ?? []).includes("has_bag")) {
         this.notice("আগে বেঞ্চের পাশ থেকে ব্যাগটি নাও!");
       } else if (locked.requireItem === "key") {
         this.notice("আগে গেটের চাবি জোগাড় করো!");
+      } else if (locked.requireItem === "tea" || locked.requireItem === "chocolate") {
+        this.notice("দোকান থেকে চা বা চকলেট নিয়ে এসো!");
+      } else if (locked.requireVehicle === "bike") {
+        this.notice("আগে সাইকেলে ওঠো!");
       } else {
         this.notice(`আগে: ${this.objective().text}`);
       }
@@ -283,6 +329,26 @@ export class BunkGame {
       this.mode = "football";
       return;
     }
+    if (item.startCarrom === true) {
+      this.carrom = { score: 0, shots: 0, result: "পকেটে গুটি ফেলো!" };
+      this.mode = "carrom";
+      return;
+    }
+    if (item.startFerry === true) {
+      this.mode = "ferry";
+      return;
+    }
+    if (item.startRace === true) {
+      this.raceActive = true;
+      this.raceClock = 0;
+      this.raceCheckpoint = 0;
+      this.vehicle = "bike";
+      this.vehicleSpeed = 0;
+      this.brakingVehicle = null;
+      this.cameraMode = "chase";
+      this.notice("সাইকেল রেস শুরু! নদীর ঘাটের চেকপয়েন্ট ধরো");
+      return;
+    }
     if (item.openBarrier !== undefined) {
       playGameSound("door");
     }
@@ -290,10 +356,23 @@ export class BunkGame {
       playGameSound("rickshaw");
     }
     if (item.cost !== undefined && this.save.coins < item.cost) {
-      this.notice("কয়েন কম — ভিড়ের রাস্তা দিয়ে যাও");
+      this.notice("কয়েন কম");
       return;
     }
     this.save.coins -= item.cost ?? 0;
+    this.save.coins += item.rewardCoins ?? 0;
+    if (item.restoreStamina !== undefined) {
+      this.stamina = Math.min(100, this.stamina + item.restoreStamina);
+    }
+    if (item.missionStart !== undefined) {
+      this.activeMission = item.missionStart;
+      this.notice(item.missionStart === "bike_delivery" ? "সাইকেল পৌঁছে দাও!" : "দেয়ালের ওপাশ থেকে বলটা উদ্ধার করো!");
+    }
+    if (item.missionComplete !== undefined) {
+      this.completedMissions.add(item.missionComplete);
+      this.activeMission = null;
+      this.notice("মিশন শেষ! পকেট মানি পেয়েছ");
+    }
     for (const flag of item.setFlags ?? []) {
       this.flags.add(flag);
     }
@@ -447,6 +526,8 @@ export class BunkGame {
       return;
     }
     playGameSound("rickshaw");
+    this.bellAt = { ...this.player().pos };
+    this.bellUntil = this.clock + 4;
     window["__lovableEvents"]?.track?.("project.vehicle_bell_horn_rung", { vehicle_type: this.vehicle });
     for (const guard of this.guards) {
       if (dist(guard.pos, this.player().pos) < 5) {
@@ -540,6 +621,53 @@ export class BunkGame {
     }
   }
 
+  strikeCarrom(aim: -1 | 0 | 1): void {
+    if (this.mode !== "carrom" || this.carrom.score >= 3 || this.carrom.shots >= 8) {
+      return;
+    }
+    this.carrom.shots += 1;
+    if (this.rng() < 0.62) {
+      this.carrom.score += 1;
+      this.carrom.result = aim === 0 ? "গুটি পকেটে!" : "চমৎকার স্ট্রাইক!";
+    } else {
+      this.carrom.result = "গুটি মিস — আবার নিশানা করো";
+    }
+    if (this.carrom.score >= 3 || this.carrom.shots >= 8) {
+      this.carrom.result = `খেলা শেষ · ${this.carrom.score} গুটি পকেটে`;
+      if (this.carrom.score >= 2) {
+        this.save.coins += 10;
+      }
+    }
+  }
+
+  leaveCarrom(): void {
+    if (this.mode === "carrom") {
+      this.mode = "play";
+    }
+  }
+
+  crossFerry(): void {
+    if (this.mode !== "ferry") {
+      return;
+    }
+    if (this.save.coins < 5) {
+      this.notice("খেয়া পার হতে ৫ কয়েন লাগবে");
+      this.mode = "play";
+      return;
+    }
+    this.save.coins -= 5;
+    this.player().pos = this.player().pos.z > 30 ? { x: 150, z: 5 } : { x: 150, z: 55 };
+    this.velocity = { x: 0, z: 0 };
+    this.mode = "play";
+    this.notice("খেয়া পার হয়ে গেছ!");
+  }
+
+  leaveFerry(): void {
+    if (this.mode === "ferry") {
+      this.mode = "play";
+    }
+  }
+
   returnToClass(): void {
     this.stats.wonMatch = this.cricket.won;
     this.flags.add("match_won");
@@ -588,6 +716,9 @@ export class BunkGame {
       }
       return;
     }
+    if (this.mode === "carrom" || this.mode === "ferry") {
+      return;
+    }
     if (this.mode === "match") {
       this.clock += dt;
       this.cricket.cooldown = Math.max(0, this.cricket.cooldown - dt);
@@ -611,6 +742,33 @@ export class BunkGame {
       }
     }
     const player = this.player();
+    if (this.raceActive) {
+      this.raceClock += dt;
+      const checkpoint = CITY_RACE_CHECKPOINTS[this.raceCheckpoint];
+      if (checkpoint !== undefined && dist(player.pos, checkpoint) < 5) {
+        this.raceCheckpoint += 1;
+        if (this.raceCheckpoint >= CITY_RACE_CHECKPOINTS.length) {
+          this.raceActive = false;
+          this.vehicle = "none";
+          this.vehicleSpeed = 0;
+          this.save.coins += Math.max(10, 60 - Math.floor(this.raceClock / 5));
+          this.notice(`Ռেস শেষ! ${Math.floor(this.raceClock)} সেকেন্ডে ঘাটে পৌঁছেছ`);
+        } else {
+          this.notice("চেকপয়েন্ট পেরিয়েছ!");
+        }
+      }
+      if (this.raceClock >= 180) {
+        this.raceActive = false;
+        this.vehicle = "none";
+        this.vehicleSpeed = 0;
+        this.notice("রেসের সময় শেষ — আবার চেষ্টা করো");
+      }
+    }
+    if (input.run && this.vehicle === "none" && this.stamina > 0) {
+      this.stamina = Math.max(0, this.stamina - dt * 13);
+    } else {
+      this.stamina = Math.min(100, this.stamina + dt * 5);
+    }
     const teacherPhase = this.clock % TEACHER_CYCLE_SECONDS;
     this.teacherWatching = this.level.num === 1
       && this.phase === "escape"
@@ -624,7 +782,7 @@ export class BunkGame {
     }
     this.teacherWasWarned = this.teacherWarning;
     const movement = cameraMovement(input.forward, input.right, this.cameraYaw);
-    const speedBase = this.crouching ? CROUCH_SPEED : input.run ? RUN_SPEED : WALK_SPEED;
+    const speedBase = this.crouching ? CROUCH_SPEED : input.run && this.stamina > 0 ? RUN_SPEED : WALK_SPEED;
     let speed = speedBase;
     let direction = movement;
     if (this.vehicle === "none") {
@@ -728,7 +886,12 @@ export class BunkGame {
     if (this.flags.has("door_open") && this.clock - this.excuseClock > 120 && !this.flags.has(this.level.leftSchoolFlag)) {
       this.flags.add("sir_search");
     }
-    const hidden = this.crouching && this.level.hides.some((spot) => inRect(player.pos, spot.rect));
+    const hidden = (this.crouching || this.seated) && this.level.hides.some((spot) => inRect(player.pos, spot.rect));
+    if (this.level.num === 6) {
+      const district = getCityChunk(player.pos)?.kind;
+      const exposed = !hidden && (district === "market" || district === "tea-shop");
+      this.wanted = exposed ? Math.min(100, this.wanted + dt * 1.8) : Math.max(0, this.wanted - dt * 3);
+    }
     for (const guard of this.guards) {
       if (this.level.num === 1 && guard.def.id === "sir" && !this.flags.has("sir_search")) {
         continue;
@@ -793,7 +956,8 @@ export class BunkGame {
     const distance = dist(guard.pos, player.pos);
     const sightRange = definition.view * 0.8 + (this.move === "run" ? 1 : 0);
     const blocked = this.level.barriers.some((barrier) => barrier.blocksSight && (barrier.openFlag === undefined || !this.flags.has(barrier.openFlag)) && segmentHitsRect(guard.pos, player.pos, barrier.rect));
-    const seen = !hidden && !guard.away && distance < sightRange && Math.abs(angleDiff(angleTo(guard.pos, player.pos), guard.yaw)) < definition.fov * Math.PI / 360 && !blocked;
+    const uniformSuspicious = this.level.num === 6 && this.wanted >= 25 && distance < definition.view * 1.5;
+    const seen = !hidden && !guard.away && (uniformSuspicious || (distance < sightRange && Math.abs(angleDiff(angleTo(guard.pos, player.pos), guard.yaw)) < definition.fov * Math.PI / 360)) && !blocked;
     const heard = !guard.away && !hidden && this.move !== "idle" && this.move !== "crouch" && distance < (this.move === "run" ? definition.hear.run : definition.hear.walk) && !blocked;
     guard.meter = clampMeter(guard.meter + suspicionRate({ seen, heard, close: distance < FACE_TO_FACE_RANGE, hidden, move: this.move, mult: this.active === "tunu" ? 1.2 : 1 }) * dt);
     this.stats.maxMeter = Math.max(this.stats.maxMeter, guard.meter);

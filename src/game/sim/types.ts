@@ -12,10 +12,11 @@ export interface Rect {
 
 export type CharId = "rafi" | "tunu" | "motu" | "nira" | "fatik";
 export type ExcuseId = "bathroom" | "water" | "stomach" | "library" | "father" | "lab";
-export type ItemId = "stone" | "chocolate" | "rope" | "key" | "umbrella" | "bag";
+export type ItemId = "stone" | "chocolate" | "rope" | "key" | "umbrella" | "bag" | "singara" | "biscuit" | "ice_cream" | "tea";
 export type Move = "idle" | "crouch" | "walk" | "run";
 export type Phase = "escape" | "return";
 export type VehicleKind = "bike" | "car" | "rickshaw" | "motorcycle";
+export type SideMission = "bike_delivery" | "ball_rescue";
 
 export type ZoneKind =
   | "class"
@@ -111,6 +112,7 @@ export interface Interactable {
   requireFlags?: Array<string>;
   blockFlags?: Array<string>;
   requireChar?: CharId;
+  requireVehicle?: VehicleKind;
   requireItem?: ItemId;
   requireGuardAway?: string;
   // Hidden once its setFlags are all set.
@@ -126,6 +128,13 @@ export interface Interactable {
   sendChar?: { char: CharId; to: Vec2 };
   startMatch?: boolean;
   startFootball?: boolean;
+  startCarrom?: boolean;
+  startFerry?: boolean;
+  startRace?: boolean;
+  restoreStamina?: number;
+  rewardCoins?: number;
+  missionStart?: SideMission;
+  missionComplete?: SideMission;
   seat?: boolean;
   vehicle?: VehicleKind;
   noise?: { radius: number; amount: number };
@@ -240,7 +249,7 @@ export interface LevelDef {
 }
 
 export interface Prop {
-  kind: "tree" | "house" | "board" | "desk" | "stall" | "rickshaw" | "van" | "ladder" | "bricks" | "counter" | "bike" | "pillar" | "notice-board" | "lab-table" | "glass-cabinet" | "skeleton" | "beaker" | "bike-shed" | "car" | "motorcycle";
+  kind: "tree" | "house" | "board" | "desk" | "stall" | "rickshaw" | "van" | "ladder" | "bricks" | "counter" | "bike" | "pillar" | "notice-board" | "lab-table" | "glass-cabinet" | "skeleton" | "beaker" | "bike-shed" | "car" | "motorcycle" | "bookshelf";
   at: Vec2;
   rot?: number;
   scale?: number;

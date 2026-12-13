@@ -394,7 +394,7 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange, 
           </mesh>
         );
       })}
-      {game.level.num === 6 && <CityEnvironment palette={palette} quality={quality} playerPosition={game.player().pos} />}
+      {game.level.num === 6 && <CityEnvironment palette={palette} quality={quality} playerPosition={game.player().pos} gameClock={game.clock} bellAt={game.bellAt} bellUntil={game.bellUntil} />}
       {game.level.num === 6 && <FootballField game={game} palette={palette} />}
       {game.level.barriers.filter((barrier) => barrier.render !== false).map((barrier) => barrier.look === "door"
         ? <Door key={barrier.id} barrier={barrier} palette={palette} hingeRef={(node) => { if (node === null) { barrierRefs.current.delete(barrier.id); } else { barrierRefs.current.set(barrier.id, node); } }} />
@@ -533,6 +533,11 @@ function EnvironmentProp({ prop, palette }: { prop: Prop; palette: ScenePalette 
     {prop.kind === "bike-shed" && <>
       <mesh position-y={2.2} castShadow><boxGeometry args={[5, 0.18, 3.2]} /><meshStandardMaterial color={palette.wallTop} roughness={0.7} /></mesh>
       {[-2.35, 2.35].flatMap((x) => [-1.4, 1.4].map((z) => <mesh key={`${x}-${z}`} position={[x, 1.1, z]} castShadow><boxGeometry args={[0.1, 2.2, 0.1]} /><meshStandardMaterial color={palette.ink} /></mesh>))}
+    </>}
+    {prop.kind === "bookshelf" && <>
+      <mesh position-y={1.1} castShadow><boxGeometry args={[2, 2.2, 0.45]} /><meshStandardMaterial color={palette.wood} /></mesh>
+      {[0.45, 0.95, 1.45, 1.95].map((y) => <mesh key={y} position={[0, y, 0.25]}><boxGeometry args={[1.8, 0.07, 0.05]} /><meshStandardMaterial color={palette.wallTop} /></mesh>)}
+      {Array.from({ length: 10 }, (_, index) => <mesh key={index} position={[-0.78 + (index % 5) * 0.39, 0.68 + Math.floor(index / 5) * 0.95, 0.14]}><boxGeometry args={[0.26, 0.42, 0.18]} /><meshStandardMaterial color={index % 2 === 0 ? palette.red : palette.teal} /></mesh>)}
     </>}
   </group>;
 }
