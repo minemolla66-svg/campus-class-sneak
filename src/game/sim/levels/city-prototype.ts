@@ -2,7 +2,7 @@ import { r, v } from "../geometry";
 import type { LevelDef, Vec2 } from "../types";
 import { level1 } from "./level1";
 import { cityBuildingBarriers, districtPosition } from "../city/layout";
-import { getCityChunk, getCityChunkGrid } from "../city/chunk-grid";
+import { getCityChunkGrid } from "../city/chunk-grid";
 
 export interface CityBuildingPlacement {
   id: string;
