@@ -43,7 +43,7 @@ export class FootballGame {
     }
     this.shotX = direction * 2.1;
     this.shotKeeper = this.keeper;
-    this.scored = classifyTiming(this.marker) !== "miss" && Math.abs(this.shotX - this.keeper) > 0.75;
+    this.scored = classifyTiming(this.marker) !== "red" && Math.abs(this.shotX - this.keeper) > 0.75;
     this.shots += 1;
     this.flight = 0;
     this.shooting = true;
