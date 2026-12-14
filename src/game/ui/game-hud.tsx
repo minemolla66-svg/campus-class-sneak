@@ -11,6 +11,7 @@ import type { GameInput } from "../sim/input";
 import { stickInput, STICK_RADIUS } from "../sim/input";
 import type { CharId, ExcuseId } from "../sim/types";
 import { FOOTBALL_SHOTS, FootballGame } from "../sim/football";
+import { FootballHud } from "./football-hud";
 
 const NAMES: Record<CharId, string> = { rafi: "রাফি", fatik: "ফটিক", tunu: "টুনু", motu: "বাবু", nira: "নীরা" };
 const EXCUSES: Record<ExcuseId, string> = { bathroom: "বাথরুম যাব", water: "পানি খেতে যাব", stomach: "পেট ব্যথা", library: "লাইব্রেরি থেকে বই আনব", father: "বাবা গেটে এসেছেন", lab: "ল্যাবে যাব" };
@@ -143,6 +144,7 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
         {!game.football.finished && <><div className="timing-bar"><span ref={marker} className="timing-marker" /></div><div className="shot-buttons"><Button variant="outline" disabled={game.football.shooting} onClick={() => { game.shootFootball(-1); }}><ArrowRight className="rotate-180" />বাঁয়ে শট</Button><Button variant="secondary" disabled={game.football.shooting} onClick={() => { game.shootFootball(0); }}>সোজা শট</Button><Button disabled={game.football.shooting} onClick={() => { game.shootFootball(1); }}>ডানে শট<ArrowRight /></Button></div></>}
         <div className="dialog-actions">{game.football.finished && <Button onClick={() => { game.football = new FootballGame(); }}>আবার খেলো<RotateCcw /></Button>}<Button variant="ghost" onClick={() => { game.leaveFootball(); }}>মাঠে ফিরো<X /></Button></div>
       </section>}
+      {game.mode === "football3v3" && <FootballHud game={game} />}
       {game.mode === "carrom" && <section className="cricket-panel" role="dialog" aria-label="ক্যারম খেলা">
         <div className="story-eyebrow">চায়ের টং · ক্যারম</div>
         <div className="scoreboard"><div><small>পকেটে গুটি</small><strong>{bangla(game.carrom.score)}/৩</strong></div><div><small>স্ট্রাইক</small><strong>{bangla(game.carrom.shots)}/৮</strong></div></div>

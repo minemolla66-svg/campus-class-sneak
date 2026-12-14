@@ -1,6 +1,6 @@
 import type { Move } from "./types";
 
-export type GameSound = "warning" | "caught" | "success" | "footstep" | "runstep" | "chalk" | "teacher" | "bat" | "crowd" | "bell" | "rickshaw" | "train" | "door";
+export type GameSound = "warning" | "caught" | "success" | "footstep" | "runstep" | "chalk" | "teacher" | "bat" | "crowd" | "bell" | "rickshaw" | "train" | "door" | "kick" | "goalpost" | "whistle";
 
 interface AudioRig {
   context: AudioContext;
@@ -123,8 +123,14 @@ function tone(
     rickshaw: 1320,
     train: 220,
     door: 180,
+    kick: 85,
+    goalpost: 1400,
+    whistle: 2600,
   };
   const notes = sound === "success" ? [523, 659, 784, 1046]
+    : sound === "kick" ? [85, 40]
+      : sound === "goalpost" ? [1400, 1800]
+        : sound === "whistle" ? [2600, 2800]
     : sound === "teacher" ? [265, 310, 245]
       : sound === "bat" ? [210, 510]
         : sound === "crowd" ? [392, 523, 659, 784]
@@ -132,13 +138,17 @@ function tone(
             : sound === "rickshaw" ? [1320, 990]
               : sound === "train" ? [220, 196, 165]
           : [frequency[sound]];
-  const duration = sound === "success" || sound === "crowd" || sound === "bell" ? 0.5 : sound === "chalk" ? 0.06 : sound === "bat" || sound === "rickshaw" ? 0.14 : sound === "train" ? 0.75 : 0.22;
+  const duration = sound === "success" || sound === "crowd" || sound === "bell" ? 0.5 : sound === "kick" || sound === "goalpost" ? 0.24 : sound === "whistle" ? 0.12 : sound === "chalk" ? 0.06 : sound === "bat" || sound === "rickshaw" ? 0.14 : sound === "train" ? 0.75 : 0.22;
   notes.forEach((note, index) => {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     const start = context.currentTime + index * 0.1;
     oscillator.type = sound === "caught" || sound === "teacher" || sound === "train" ? "sawtooth" : sound === "chalk" || sound === "bat" || sound === "door" ? "square" : "sine";
     oscillator.frequency.value = note;
+    if (sound === "kick") {
+      oscillator.frequency.setValueAtTime(note, start);
+      oscillator.frequency.exponentialRampToValueAtTime(40, start + duration);
+    }
     if (sound === "train") {
       oscillator.frequency.setValueAtTime(note, start);
       oscillator.frequency.linearRampToValueAtTime(note * 1.08, start + duration);

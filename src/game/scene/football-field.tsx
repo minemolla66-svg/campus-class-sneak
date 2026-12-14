@@ -11,8 +11,33 @@ import { SceneLabel } from "./label";
 export function FootballField({ game, palette }: { game: BunkGame; palette: ScenePalette }): ReactElement {
   const ball = useRef<Group>(null);
   const keeper = useRef<Group>(null);
+  const matchBall = useRef<Group>(null);
+  const matchPlayer = useRef<Group>(null);
+  const matchTeammates = useRef<Array<Group | null>>([]);
+  const matchOpponents = useRef<Array<Group | null>>([]);
   useFrame(() => {
     const football = game.football;
+    if (game.mode === "football3v3") {
+      const match = game.footballMatch;
+      if (matchBall.current !== null) {
+        matchBall.current.position.set(match.ball.position.x, match.ball.position.y, match.ball.position.z);
+      }
+      if (matchPlayer.current !== null) {
+        matchPlayer.current.position.set(match.player.position.x, 0, match.player.position.z);
+      }
+      match.teammates.forEach((player, index) => {
+        const group = matchTeammates.current[index];
+        if (group !== null && group !== undefined) {
+          group.position.set(player.position.x, 0, player.position.z);
+        }
+      });
+      match.opponents.forEach((player, index) => {
+        const group = matchOpponents.current[index];
+        if (group !== null && group !== undefined) {
+          group.position.set(player.position.x, 0, player.position.z);
+        }
+      });
+    }
     if (ball.current !== null) {
       const progress = football.shooting ? football.flight : 0;
       ball.current.position.set(football.shotX * progress, 0.22 + Math.sin(progress * Math.PI) * 1.2, -progress * 10);
@@ -39,5 +64,12 @@ export function FootballField({ game, palette }: { game: BunkGame; palette: Scen
       {[0, 1, 2, 3, 4, 5].map((index) => <group key={index} rotation-y={index * Math.PI / 3}><mesh position={[0, 0, 0.205]} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.08, 0.08, 0.035, 5]} /><meshStandardMaterial color={palette.ink} /></mesh></group>)}
     </group>
     <group position={[0, 0, -11]}><SceneLabel text="ফুটবল মাঠ" background={palette.green} foreground={palette.paper} y={3.3} /></group>
+    {game.mode === "football3v3" && <>
+      <group ref={matchBall} position={[0, 0.22, 0]}><mesh castShadow><sphereGeometry args={[0.22, 16, 12]} /><meshStandardMaterial color="#f7f2e7" /></mesh></group>
+      <group ref={matchPlayer}><CityPedestrian color="#f3cf67" walking={false} /></group>
+      {game.footballMatch.teammates.map((player, index) => <group key={player.id} ref={(node) => { matchTeammates.current[index] = node; }}><CityPedestrian color="#4a91bd" walking /></group>)}
+      {game.footballMatch.opponents.map((player, index) => <group key={player.id} ref={(node) => { matchOpponents.current[index] = node; }}><CityPedestrian color="#c75d50" walking /></group>)}
+      <group position={[game.footballMatch.goalkeeper.position.x, 0, game.footballMatch.goalkeeper.position.z]}><CityPedestrian color="#8c62a8" /></group>
+    </>}
   </group>;
 }

@@ -17,6 +17,7 @@ export type Move = "idle" | "crouch" | "walk" | "run";
 export type Phase = "escape" | "return";
 export type VehicleKind = "bike" | "car" | "rickshaw" | "motorcycle";
 export type SideMission = "bike_delivery" | "ball_rescue";
+export type ShopItem = "singara" | "biscuit" | "ice_cream" | "tea";
 
 export type ZoneKind =
   | "class"

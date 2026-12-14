@@ -13,7 +13,7 @@ const corridorPillarHides: Array<HideSpot> = corridorPillars.map((x, index) => (
 }));
 const corridorPillarProps: Array<Prop> = corridorPillars.map((x) => ({ kind: "pillar", at: v(x, 6) }));
 
-const level2: LevelDef = {
+export const level2: LevelDef = {
   ...level1, num: 2, title: "টিফিনের ফাঁকে", subtitle: "দোতলার করিডোর থেকে মাঠ", minutes: 11,
   newSkill: "করিডোর-সিঁড়ি, আয়া-পিওন, টুনুর ড্রেন", twist: "মাথা গোনার আগে ক্লাসে ফেরো", team: ["rafi", "fatik", "tunu"],
   width: 30, height: 18,
@@ -52,7 +52,7 @@ const level2: LevelDef = {
   dialogs: { ...level1.dialogs, d1: { speaker: "fatik", text: "দোতলার করিডোরে আয়া আর পিওন টহল দিচ্ছে। সিঁড়ি দিয়ে নেমে টুনুকে নিতে হবে।", choices: [{ label: "পিওন দেখছে", next: "d2a" }, { label: "টুনু কোথায়?", next: "d2b" }] }, d2a: { speaker: "fatik", text: "সিঁড়ির আড়ালে থামো। ভিড়ের মধ্যে হাঁটো, দৌড়ালে শব্দ হবে।" }, d2b: { speaker: "fatik", text: "টুনু ক্যান্টিনের লাইনে। আগে সিঁড়ি দিয়ে নিচে নামি।" } },
 };
 
-const level3: LevelDef = {
+export const level3: LevelDef = {
   ...level1, num: 3, title: "দারোয়ানের দুপুরের ঘুম", subtitle: "সাইকেল গ্যারেজ থেকে মাঠ", minutes: 10, team: ["rafi", "fatik", "tunu"],
   newSkill: "CCTV এড়ানো, সাইকেল গ্যারেজ, চাবি ও গেট", twist: "রিকশাওয়ালার প্রশ্নের ঠিক উত্তর দাও", excuses: ["stomach", "bathroom"],
   width: 30, height: 20,
@@ -81,7 +81,7 @@ const level3: LevelDef = {
     { kind: "beaker", at: v(5.2, 5.3) }, { kind: "beaker", at: v(10.2, 5.3) }],
 };
 
-const level4: LevelDef = {
+export const level4: LevelDef = {
   ...level1, num: 4, title: "হেডস্যারের প্রথম টহল", subtitle: "চার বন্ধু, এক পালানো", minutes: 12, team: ["rafi", "tunu", "motu", "nira"],
   newSkill: "দলের কাজ, স্টোররুম, স্যারের টহল", twist: "স্যার মাঠের ধারে স্কুল ব্যাজ খুঁজে পান", controlSwitch: true,
   width: 32, height: 20,
@@ -109,7 +109,7 @@ const level4: LevelDef = {
   dialogs: { ...level1.dialogs, d1: { speaker: "nira", text: "আজ হেডস্যার নিজে টহল দেবেন। চারজনকে আলাদা অজুহাতে বের করতে হবে।", choices: [{ label: "পরিকল্পনা কী?", next: "d2a" }, { label: "আজ বাদ?", next: "d2b" }] }, d2a: { speaker: "nira", text: "আমি ম্যাপ দেখব, বাবু স্টোররুম খুলবে। আগে সবাইকে অজুহাত দাও।" }, d2b: { speaker: "motu", text: "মোড়ের বাঘ এসেছে। চারজন মিলে পালালে স্যার কিছুই বুঝবেন না!" } },
 };
 
-const level5: LevelDef = {
+export const level5: LevelDef = {
   ...level1, num: 5, title: "মহা ফাইনাল: পাড়া বনাম স্কুল", subtitle: "শেষ ওভারে ১০ রান", minutes: 10, team: ["rafi", "tunu", "motu", "nira"],
   newSkill: "দড়ি, ছাদ ও নির্মাণাধীন ভবন", twist: "বৃষ্টিতে মাঠ ভেজা", rainFlag: "rain_started",
   width: 64, height: 48,

@@ -263,6 +263,8 @@ progress::-webkit-progress-value { background: var(--game-teal); }
 .caught-flash { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(143 24 24 / 24%); color: #fff; font-size: clamp(24px, 6vw, 48px); font-weight: 800; text-shadow: 0 2px 8px #600; pointer-events: none; animation: caught-flash 1.1s ease-out both; }
 @keyframes caught-flash { from { opacity: 1; } to { opacity: 0; } }
 .cricket-panel { position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%); width: 480px; max-width: calc(100% - 32px); background: var(--game-paper); border-radius: 8px; padding: 22px; box-shadow: var(--game-shadow); pointer-events: auto; }
+.football-hud { bottom: 24px; }
+.football-radar { width: 180px; height: 120px; display: block; margin: 12px auto 0; border-radius: 8px; background: #769768; }
 .scoreboard { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .scoreboard strong { font-size: 32px; }
 .scoreboard small { color: var(--game-faint); display: block; font-size: 11px; }

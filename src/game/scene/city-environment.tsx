@@ -13,6 +13,7 @@ import type { Vec2 } from "../sim/types";
 import type { QualityTier } from "./quality";
 import type { ScenePalette } from "./palette";
 import { SceneLabel } from "./label";
+import type { TrafficState } from "../sim/city/traffic";
 
 const TRAFFIC = [
   { axis: "x", speed: 3.2, lane: 17.1, offset: 0, direction: 1, color: "#3d8d9f", kind: "car" },
@@ -34,6 +35,7 @@ interface CityEnvironmentProps {
   gameClock: number;
   bellAt: Vec2 | null;
   bellUntil: number;
+  traffic: TrafficState;
 }
 
 function CityChunkStreamer({ playerPosition, quality }: { playerPosition: Vec2; quality: QualityTier }): ReactElement {
@@ -83,7 +85,7 @@ function CityChunkWorld({ chunk, quality }: { chunk: CityChunk; quality: Quality
   </group>;
 }
 
-export function CityEnvironment({ palette, quality, playerPosition, gameClock, bellAt, bellUntil }: CityEnvironmentProps): ReactElement {
+export function CityEnvironment({ palette, quality, playerPosition, gameClock, bellAt, bellUntil, traffic }: CityEnvironmentProps): ReactElement {
   const cars = useRef<Array<Group | null>>([]);
   const pedestrians = useRef<Array<Group | null>>([]);
   const pedestrianCount = quality === "low" ? 1 : quality === "medium" ? 2 : 3;
@@ -93,14 +95,11 @@ export function CityEnvironment({ palette, quality, playerPosition, gameClock, b
     const time = clock.elapsedTime;
     const originX = Math.floor(playerPosition.x / 60) * 60;
     const originZ = Math.floor(playerPosition.z / 60) * 60;
-    TRAFFIC.slice(0, trafficCount).forEach((car, index) => {
+    traffic.vehicles.slice(0, trafficCount).forEach((vehicle, index) => {
       const group = cars.current[index];
       if (group !== null && group !== undefined) {
-        const distance = (time * car.speed + car.offset) % (car.axis === "x" ? 52 : 44) - 4;
-        group.position.set(car.axis === "x" ? originX + distance : originX + car.lane, 0, car.axis === "x" ? originZ + car.lane : originZ + distance);
-        group.rotation.y = car.axis === "x"
-          ? car.direction === 1 ? Math.PI / 2 : -Math.PI / 2
-          : car.direction === 1 ? 0 : Math.PI;
+        group.position.set(vehicle.position.x + originX, 0, vehicle.position.z + originZ);
+        group.rotation.y = vehicle.yaw;
       }
     });
     PEDESTRIANS.slice(0, pedestrianCount).forEach((pedestrian, index) => {

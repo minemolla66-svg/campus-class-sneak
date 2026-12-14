@@ -80,6 +80,17 @@ export function ClassBunk(): ReactElement {
           game.playShot("loft");
         }
       }
+      if (game.mode === "football3v3") {
+        if (event.code === "Digit1" || event.code === "Space") {
+          game.footballBeginCharge();
+        }
+        if (event.code === "Digit2") {
+          game.footballPass();
+        }
+        if (event.code === "Digit3") {
+          game.footballTackle();
+        }
+      }
       if (game.mode === "football") {
         if (event.code === "Digit1") {
           game.shootFootball(-1);
@@ -94,6 +105,9 @@ export function ClassBunk(): ReactElement {
     }
     function keyUp(event: KeyboardEvent): void {
       keys.current.delete(event.code);
+      if (event.code === "Digit1" || event.code === "Space") {
+        game.footballShoot();
+      }
     }
     function clearInput(): void {
       keys.current.clear();

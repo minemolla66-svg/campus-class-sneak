@@ -13,13 +13,17 @@ import type { CharId, DialogChoice, ExcuseId, GuardDef, Interactable, ItemId, Le
 import { VEHICLE_SPECS } from "./vehicles";
 import { FootballGame } from "./football";
 import { getCityChunk } from "./city/chunk-grid";
+import { createTraffic, stepTraffic, collisionWithTraffic } from "./city/traffic";
+import type { TrafficState } from "./city/traffic";
+import { FootballMatch } from "./football/match";
+import type { ShopItem } from "./types";
 
 export const WALK_SPEED = 2.5;
 export const RUN_SPEED = 4.6;
 export const CROUCH_SPEED = 1.25;
 export const PLAYER_RADIUS = 0.2;
 const CITY_RACE_CHECKPOINTS: Array<Vec2> = [{ x: 150, z: 120 }, { x: 150, z: 75 }, { x: 150, z: 34 }];
-export type GameMode = "planning" | "play" | "dialog" | "excuse" | "acting" | "match" | "football" | "carrom" | "ferry" | "complete" | "failed";
+export type GameMode = "planning" | "play" | "dialog" | "excuse" | "acting" | "match" | "football" | "football3v3" | "carrom" | "ferry" | "complete" | "failed";
 
 export interface CarromState {
   score: number;
@@ -117,6 +121,8 @@ export class BunkGame {
   raceClock = 0;
   raceCheckpoint = 0;
   carrom: CarromState = { score: 0, shots: 0, result: "পকেটে গুটি ফেলো!" };
+  traffic: TrafficState = createTraffic();
+  footballMatch = new FootballMatch();
   brakingVehicle: VehicleKind | null = null;
   cameraMode: "chase" | "bonnet" | "first_person" = "first_person";
   teacherWasWarned = false;
@@ -174,6 +180,8 @@ export class BunkGame {
     this.raceClock = 0;
     this.raceCheckpoint = 0;
     this.carrom = { score: 0, shots: 0, result: "পকেটে গুটি ফেলো!" };
+    this.traffic = createTraffic();
+    this.footballMatch = new FootballMatch();
     this.brakingVehicle = null;
     this.cameraMode = "first_person";
     this.cameraYaw = 0;
@@ -217,6 +225,26 @@ export class BunkGame {
   notice(text: string): void {
     this.message = text;
     this.messageTime = 4;
+  }
+
+  collectMoney(amount: number): void {
+    if (amount > 0) {
+      this.save.coins += amount;
+    }
+  }
+
+  purchaseItem(item: ShopItem): boolean {
+    const prices: Record<ShopItem, number> = { singara: 10, biscuit: 6, ice_cream: 8, tea: 5 };
+    const stamina: Record<ShopItem, number> = { singara: 30, biscuit: 18, ice_cream: 12, tea: 8 };
+    const price = prices[item];
+    if (this.save.coins < price) {
+      this.notice("কয়েন কম");
+      return false;
+    }
+    this.save.coins -= price;
+    this.stamina = Math.min(100, this.stamina + stamina[item]);
+    this.notice(`${item === "tea" ? "চা" : item === "singara" ? "সিঙ্গাড়া" : item === "biscuit" ? "বিস্কুট" : "আইসক্রিম"} খেয়ে স্ট্যামিনা বাড়ল`);
+    return true;
   }
 
   objective(): Objective {
@@ -323,6 +351,12 @@ export class BunkGame {
     if (item.startFootball === true) {
       if (this.vehicle !== "none") {
         this.notice("আগে যানবাহন থেকে নামো");
+        return;
+      }
+      if (item.id === "city_football") {
+        this.footballMatch = new FootballMatch();
+        this.footballMatch.start();
+        this.mode = "football3v3";
         return;
       }
       this.football = new FootballGame();
@@ -614,8 +648,32 @@ export class BunkGame {
     this.football.shoot(direction);
   }
 
+  footballBeginCharge(): void {
+    if (this.mode === "football3v3") {
+      this.footballMatch.beginCharge();
+    }
+  }
+
+  footballShoot(): void {
+    if (this.mode === "football3v3") {
+      this.footballMatch.shoot(0.5);
+    }
+  }
+
+  footballPass(): void {
+    if (this.mode === "football3v3") {
+      this.footballMatch.pass();
+    }
+  }
+
+  footballTackle(): void {
+    if (this.mode === "football3v3") {
+      this.footballMatch.tackle();
+    }
+  }
+
   leaveFootball(): void {
-    if (this.mode === "football") {
+    if (this.mode === "football" || this.mode === "football3v3") {
       this.mode = "play";
       this.velocity = { x: 0, z: 0 };
     }
@@ -716,6 +774,13 @@ export class BunkGame {
       }
       return;
     }
+    if (this.mode === "football3v3") {
+      this.footballMatch.step(dt);
+      if (this.footballMatch.state.mode === "finished") {
+        this.mode = "play";
+      }
+      return;
+    }
     if (this.mode === "carrom" || this.mode === "ferry") {
       return;
     }
@@ -742,6 +807,18 @@ export class BunkGame {
       }
     }
     const player = this.player();
+    if (this.level.num === 6) {
+      stepTraffic(this.traffic, dt);
+      for (const vehicle of this.traffic.vehicles) {
+        vehicle.halted = collisionWithTraffic(vehicle, player.pos);
+        if (vehicle.halted && this.vehicle !== "none") {
+          this.vehicleSpeed = 0;
+          this.player().pos.x += vehicle.position.x < player.pos.x ? 0.55 : -0.55;
+          this.player().pos.z += vehicle.position.z < player.pos.z ? 0.55 : -0.55;
+          this.notice("ট্রাফিকের ধাক্কা — গতি থেমে গেছে");
+        }
+      }
+    }
     if (this.raceActive) {
       this.raceClock += dt;
       const checkpoint = CITY_RACE_CHECKPOINTS[this.raceCheckpoint];

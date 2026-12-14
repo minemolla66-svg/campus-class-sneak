@@ -394,7 +394,7 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange, 
           </mesh>
         );
       })}
-      {game.level.num === 6 && <CityEnvironment palette={palette} quality={quality} playerPosition={game.player().pos} gameClock={game.clock} bellAt={game.bellAt} bellUntil={game.bellUntil} />}
+      {game.level.num === 6 && <CityEnvironment palette={palette} quality={quality} playerPosition={game.player().pos} gameClock={game.clock} bellAt={game.bellAt} bellUntil={game.bellUntil} traffic={game.traffic} />}
       {game.level.num === 6 && <FootballField game={game} palette={palette} />}
       {game.level.barriers.filter((barrier) => barrier.render !== false).map((barrier) => barrier.look === "door"
         ? <Door key={barrier.id} barrier={barrier} palette={palette} hingeRef={(node) => { if (node === null) { barrierRefs.current.delete(barrier.id); } else { barrierRefs.current.set(barrier.id, node); } }} />

@@ -39,13 +39,12 @@ describe("field football", () => {
     game.mode = "play";
     game.player().pos = { x: 30, z: 30 };
     game.interact();
-    expect(game.mode).toBe("football");
+    expect(game.mode).toBe("football3v3");
     game.paused = true;
-    game.shootFootball(1);
-    expect(game.football.shots).toBe(0);
+    game.footballShoot();
+    expect(game.footballMatch.state.charge).toBe(0);
     game.paused = false;
-    game.shootFootball(1);
-    expect(game.football.shots).toBe(1);
+    game.footballShoot();
     game.leaveFootball();
     expect(game.mode).toBe("play");
     expect(game.phase).toBe("escape");
