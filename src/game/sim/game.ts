@@ -11,7 +11,7 @@ import { alertLevel, CHASE_GIVE_UP_SECONDS, clampMeter, FACE_TO_FACE_RANGE, RECO
 import { playGameSound, resetGameAudio, unlockGameAudio } from "./audio";
 import type { CharId, DialogChoice, ExcuseId, GuardDef, Interactable, ItemId, LevelDef, Move, Phase, SideMission, Vec2, VehicleKind } from "./types";
 import { VEHICLE_SPECS } from "./vehicles";
-import { FootballGame } from "./football";
+import { FootballMatch } from "./football-match";
 import { getCityChunk } from "./city/chunk-grid";
 
 export const WALK_SPEED = 2.5;
@@ -131,7 +131,7 @@ export class BunkGame {
   stats: RunStats = { reachedMatch: false, wonMatch: false, maxMeter: 0, escapeSeconds: 0, sleeperWoke: false, catches: 0, routeRoof: false };
   save: SaveData = { ...EMPTY_SAVE, stars: {} };
   cricket: CricketState = this.freshMatch(0);
-  football = new FootballGame();
+  football = new FootballMatch();
   rng: () => number = mulberry32(42);
 
   constructor() {
@@ -190,7 +190,7 @@ export class BunkGame {
     this.party = this.level.team.map((id) => ({ id, pos: { ...(this.level.spawns[id] ?? { x: 5, z: 1.3 }) }, yaw: Math.PI, joined: id === "rafi" || id === "fatik" || this.level.num === 5 }));
     this.selectedExcuse = this.level.excuses[0] ?? "bathroom";
     this.cricket = this.freshMatch(0);
-    this.football = new FootballGame();
+    this.football = new FootballMatch();
     this.resetGuards();
     this.makeCheckpoint("ক্লাসরুম");
   }
@@ -325,7 +325,7 @@ export class BunkGame {
         this.notice("আগে যানবাহন থেকে নামো");
         return;
       }
-      this.football = new FootballGame();
+      this.football = new FootballMatch();
       this.mode = "football";
       return;
     }
@@ -710,6 +710,7 @@ export class BunkGame {
     this.messageTime = Math.max(0, this.messageTime - dt);
     if (this.mode === "football") {
       const goals = this.football.goals;
+      this.football.move(input, dt);
       this.football.step(dt);
       if (this.football.goals > goals) {
         playGameSound("crowd");

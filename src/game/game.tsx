@@ -81,6 +81,18 @@ export function ClassBunk(): ReactElement {
         }
       }
       if (game.mode === "football") {
+        if (event.code === "KeyJ") {
+          game.football.pass();
+        }
+        if (event.code === "KeyK") {
+          game.football.pass(true);
+        }
+        if (event.code === "KeyL") {
+          game.football.tackle();
+        }
+        if (event.code === "KeyQ") {
+          game.football.switchPlayer();
+        }
         if (event.code === "Digit1") {
           game.shootFootball(-1);
         }

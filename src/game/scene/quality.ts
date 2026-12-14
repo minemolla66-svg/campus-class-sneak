@@ -54,3 +54,48 @@ export function adjustQuality(current: QualityTier, averageFrameSeconds: number)
   }
   return current;
 }
+
+/** Use sustained frame timing, not a single spike, to avoid preset oscillation. */
+export class AutoQualityMonitor {
+  private elapsed = 0;
+  private frames = 0;
+  private cooldown = 0;
+  private fastWindows = 0;
+
+  sample(current: QualityTier, frameSeconds: number, active: boolean): QualityTier {
+    if (!active || !Number.isFinite(frameSeconds) || frameSeconds <= 0 || frameSeconds > 1) {
+      this.elapsed = 0;
+      this.frames = 0;
+      this.fastWindows = 0;
+      return current;
+    }
+    if (this.cooldown > 0) {
+      this.cooldown = Math.max(0, this.cooldown - frameSeconds);
+      return current;
+    }
+    this.elapsed += frameSeconds;
+    this.frames += 1;
+    if (this.elapsed < 6 || this.frames < 12) {
+      return current;
+    }
+    const average = this.elapsed / this.frames;
+    this.elapsed = 0;
+    this.frames = 0;
+    const candidate = adjustQuality(current, average);
+    const currentIndex = QUALITY_ORDER.indexOf(current);
+    const nextIndex = QUALITY_ORDER.indexOf(candidate);
+    if (nextIndex > currentIndex) {
+      this.fastWindows += 1;
+      if (this.fastWindows < 3) {
+        return current;
+      }
+    } else {
+      this.fastWindows = 0;
+    }
+    if (candidate !== current) {
+      this.fastWindows = 0;
+      this.cooldown = 12;
+    }
+    return candidate;
+  }
+}

@@ -1,5 +1,12 @@
 # Class Bunk remaining-work delivery
 
+## Automatic graphics and sports request
+
+- [x] Stabilize automatic low/medium/high graphics; verify slow-frame handling and cooldown in tests and the preview.
+- [ ] Add a playable full 3v3 football match with dribbling, passing, opponents, goalkeepers and mobile controls.
+- [ ] Add two innings of city cricket with batting, bowling and proper chase results, without changing campaign rules.
+- [ ] Verify both separate grounds, match controls, rules and completion; save and publish.
+
 ## Vehicle analytics request
 
 - [ ] Track boarding, exiting, braking and bell/horn use by vehicle type in existing actions.

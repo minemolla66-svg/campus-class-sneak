@@ -20,7 +20,7 @@ import { Forest } from "./tree";
 import { surfaceTexture } from "./textures";
 import type { ScenePalette } from "./palette";
 import { CityEnvironment, CityPedestrian } from "./city-environment";
-import { adjustQuality, initialQuality, RENDER_QUALITY } from "./quality";
+import { AutoQualityMonitor, initialQuality, RENDER_QUALITY } from "./quality";
 import type { QualityTier } from "./quality";
 import { FootballField } from "./football-field";
 import { FOOTBALL_SPOT } from "../sim/football";
@@ -105,7 +105,7 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange, 
   const sun = useRef<DirectionalLight>(null);
   const lastDrag = useRef(-10);
   const viewYaw = useRef(game.cameraYaw);
-  const qualityWindow = useRef({ elapsed: 0, averageFrame: 1 / 60, frames: 0 });
+  const qualityMonitor = useRef(new AutoQualityMonitor());
   const qualitySettings = RENDER_QUALITY[quality];
   const grass = useMemo(() => surfaceTexture(palette.grass, palette.grassLight, "grass"), [palette]);
   const floor = useMemo(() => surfaceTexture(palette.floor, palette.floorLine, "floor"), [palette]);
@@ -199,18 +199,12 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange, 
 
   useFrame((state, frameDelta) => {
     const dt = Math.min(frameDelta, 0.05);
-    if (frameDelta > 0 && frameDelta < 0.2) {
-      qualityWindow.current.averageFrame += (frameDelta - qualityWindow.current.averageFrame) * 0.08;
-      qualityWindow.current.elapsed += frameDelta;
-      qualityWindow.current.frames += 1;
-      if (qualityWindow.current.elapsed >= 6 && qualityWindow.current.frames >= 30) {
-        const nextQuality = adjustQuality(quality, qualityWindow.current.averageFrame);
-        if (nextQuality !== quality) {
-          onQualityChange(nextQuality);
-        }
-        qualityWindow.current.elapsed = 0;
-        qualityWindow.current.frames = 0;
-      }
+    const nextQuality = qualityMonitor.current.sample(quality, frameDelta, ready.current && !game.paused && document.visibilityState === "visible");
+    if (nextQuality !== quality) {
+      onQualityChange(nextQuality);
+    }
+    if (wrapper.current !== null) {
+      wrapper.current.dataset["graphicsQuality"] = quality;
     }
     const keyboard = keyboardInput(keys.current);
     const input = { forward: Math.max(-1, Math.min(1, keyboard.forward + touch.current.forward)), right: Math.max(-1, Math.min(1, keyboard.right + touch.current.right)), run: keyboard.run || touch.current.run, brake: keyboard.brake === true || touch.current.brake === true };
@@ -295,8 +289,10 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange, 
     }
     const follow = ready.current ? 1 - Math.exp(-CAMERA_FOLLOW * dt) : 1;
     if (game.mode === "football") {
-      eye.current.set(FOOTBALL_SPOT.x, 2.8, FOOTBALL_SPOT.z + 5.5);
-      aim.current.set(FOOTBALL_SPOT.x, 1, FOOTBALL_SPOT.z - 8);
+      cameraTarget.current.set(FOOTBALL_SPOT.x + game.football.ball.x * 0.2, 0, FOOTBALL_SPOT.z - 5 + (game.football.ball.z + 5) * 0.15);
+      eyeTarget.current.set(FOOTBALL_SPOT.x, 23, FOOTBALL_SPOT.z + 19);
+      aim.current.lerp(cameraTarget.current, follow);
+      eye.current.lerp(eyeTarget.current, follow);
     } else if (matchMode) {
       cameraTarget.current.set(matchX, 0.5, matchZ + 0.8);
       eyeTarget.current.set(matchX, 2.6, matchZ - 3.6);
@@ -332,7 +328,7 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange, 
     if (cameraRef.current !== null) {
       cameraRef.current.position.copy(eye.current);
       cameraRef.current.lookAt(aim.current);
-      const targetFov = game.cameraMode === "first_person" ? 75 : fieldOfView;
+      const targetFov = game.mode === "football" ? 58 : game.cameraMode === "first_person" ? 75 : fieldOfView;
       if (cameraRef.current.fov !== targetFov) {
         cameraRef.current.fov = targetFov;
         cameraRef.current.updateProjectionMatrix();

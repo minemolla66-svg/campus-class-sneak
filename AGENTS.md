@@ -55,7 +55,9 @@ them unused.
 
 ## Game architecture
 
-- Keep field football as a standalone penalty simulation with shared cricket timing classification; render it on the city field without affecting campaign completion.
+- Adapt render quality with sustained frame-time windows and a cooldown; skip loading, paused and hidden-tab samples so graphics do not oscillate or mistake inactivity for device limits.
+
+- Keep the full small-sided football match in a deterministic simulation separate from the penalty practice rules; render both teams on the city field without affecting campaign completion.
 - Emit vehicle analytics directly in successful simulation actions; latch braking per press so keyboard and touch share counts without per-frame duplicates.
 - Keep game rules and level data in `src/game/sim/`, rendered by `src/game/scene/` and controlled through `src/game/ui/`; this lets rules be tested without WebGL.
 - Mount the home game with `ssr: false`, and use a single scene stepper for input, simulation and camera; browser-only rendering and deterministic frame ordering prevent hydration and update bugs.

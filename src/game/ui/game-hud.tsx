@@ -10,7 +10,7 @@ import { computeStars } from "../sim/progress";
 import type { GameInput } from "../sim/input";
 import { stickInput, STICK_RADIUS } from "../sim/input";
 import type { CharId, ExcuseId } from "../sim/types";
-import { FOOTBALL_SHOTS, FootballGame } from "../sim/football";
+import { FootballMatch, FOOTBALL_HALF_SECONDS } from "../sim/football-match";
 
 const NAMES: Record<CharId, string> = { rafi: "রাফি", fatik: "ফটিক", tunu: "টুনু", motu: "বাবু", nira: "নীরা" };
 const EXCUSES: Record<ExcuseId, string> = { bathroom: "বাথরুম যাব", water: "পানি খেতে যাব", stomach: "পেট ব্যথা", library: "লাইব্রেরি থেকে বই আনব", father: "বাবা গেটে এসেছেন", lab: "ল্যাবে যাব" };
@@ -137,12 +137,29 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
         {cricket.finished && <div className="dialog-actions"><p>{cricket.won ? "জিতে গেছি! এবার ঘণ্টার আগে ফিরি।" : "ম্যাচ হারলেও অভিযান শেষ নয়।"}</p>{!cricket.won && <Button onClick={() => { cricket.retries += 1; game.startMatch(); }}>সহজ লক্ষ্য নিয়ে আবার <RotateCcw /></Button>}<Button variant={cricket.won ? "default" : "outline"} onClick={() => { game.returnToClass(); }}>ক্লাসে ফেরো <ArrowRight /></Button></div>}
       </section>}
 
-      {game.mode === "football" && <section className="cricket-panel" role="dialog" aria-label="ফুটবল ম্যাচ">
-        <div className="scoreboard"><div><small>মহল্লা ফুটবল</small><strong>{bangla(game.football.goals)} গোল</strong></div><div><small>শট বাকি</small><strong>{bangla(FOOTBALL_SHOTS - game.football.shots)}</strong></div></div>
-        <div className="cricket-result" role="status">{game.football.finished ? `ম্যাচ শেষ · ${bangla(game.football.goals)}/${bangla(FOOTBALL_SHOTS)} গোল` : game.football.result}</div>
-        {!game.football.finished && <><div className="timing-bar"><span ref={marker} className="timing-marker" /></div><div className="shot-buttons"><Button variant="outline" disabled={game.football.shooting} onClick={() => { game.shootFootball(-1); }}><ArrowRight className="rotate-180" />বাঁয়ে শট</Button><Button variant="secondary" disabled={game.football.shooting} onClick={() => { game.shootFootball(0); }}>সোজা শট</Button><Button disabled={game.football.shooting} onClick={() => { game.shootFootball(1); }}>ডানে শট<ArrowRight /></Button></div></>}
-        <div className="dialog-actions">{game.football.finished && <Button onClick={() => { game.football = new FootballGame(); }}>আবার খেলো<RotateCcw /></Button>}<Button variant="ghost" onClick={() => { game.leaveFootball(); }}>মাঠে ফিরো<X /></Button></div>
-      </section>}
+      {game.mode === "football" && <>
+        <section className="football-score" aria-label="ফুটবল স্কোর">
+          <strong>{bangla(game.football.goals)} – {bangla(game.football.opponentGoals)}</strong>
+          <span>{bangla(game.football.halfNumber)} অর্ধ · {timeLabel(Math.max(0, FOOTBALL_HALF_SECONDS * 2 - game.football.clock))}</span>
+          <p role="status">{game.football.result}</p>
+        </section>
+        {!game.football.finished && <div className="football-controls">
+          <Joystick touch={touch} />
+          <div className="football-actions">
+            <progress max={1} value={game.football.power} aria-label="শটের শক্তি" />
+            <progress max={100} value={game.football.players[game.football.active]?.stamina ?? 0} aria-label="ফুটবল স্ট্যামিনা" />
+            <div className="shot-buttons">
+              <Button variant="secondary" onClick={() => { if (!game.paused) { game.football.pass(); } }}>পাস</Button>
+              <Button variant="secondary" onClick={() => { if (!game.paused) { game.football.pass(true); } }}>থ্রু পাস</Button>
+              <Button onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); if (!game.paused) { game.football.charging = true; } }} onPointerUp={() => { game.shootFootball(0); }} onPointerCancel={() => { game.football.charging = false; game.football.power = 0; }} onKeyDown={(event) => { if (event.key === "Enter") { game.shootFootball(0); } }}>শট</Button>
+              <Button variant="outline" onClick={() => { if (!game.paused) { game.football.tackle(); } }}>ট্যাকল</Button>
+              <Button variant="outline" onClick={() => { if (!game.paused) { game.football.switchPlayer(); } }}>খেলোয়াড় বদলাও</Button>
+              <Button variant="outline" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); touch.current.run = true; }} onPointerUp={() => { touch.current.run = false; }} onPointerCancel={() => { touch.current.run = false; }}>দৌড়</Button>
+            </div>
+          </div>
+        </div>}
+        <div className="football-exit">{game.football.finished && <Button onClick={() => { game.football = new FootballMatch(); }}>আবার খেলো<RotateCcw /></Button>}<Button variant="ghost" onClick={() => { touch.current.forward = 0; touch.current.right = 0; touch.current.run = false; game.leaveFootball(); }}>মাঠে ফিরো<X /></Button></div>
+      </>}
       {game.mode === "carrom" && <section className="cricket-panel" role="dialog" aria-label="ক্যারম খেলা">
         <div className="story-eyebrow">চায়ের টং · ক্যারম</div>
         <div className="scoreboard"><div><small>পকেটে গুটি</small><strong>{bangla(game.carrom.score)}/৩</strong></div><div><small>স্ট্রাইক</small><strong>{bangla(game.carrom.shots)}/৮</strong></div></div>
