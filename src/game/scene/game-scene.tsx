@@ -232,14 +232,13 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange, 
     for (const person of game.party) {
       const group = actors.current.get(person.id);
       if (group !== undefined) {
-        const bob = game.mode === "play" && game.move !== "idle" ? Math.sin(game.clock * 14) * 0.055 : 0;
         const seated = person.id === game.active && game.seated && game.phase === "escape";
         const classmateSeated = person.id !== game.active
           && game.level.num === 1
           && game.phase === "escape"
           && game.move === "idle"
           && game.level.classRects.some((rect) => inRect(person.pos, rect));
-        group.position.set(person.pos.x, seated || classmateSeated ? -0.55 : person.id === game.active && game.crouching ? -0.25 : bob, person.pos.z);
+        group.position.set(person.pos.x, seated || classmateSeated ? -0.55 : person.id === game.active && game.crouching ? -0.25 : 0, person.pos.z);
         group.rotation.y = person.yaw;
         group.visible = person.id !== game.active || game.cameraMode !== "first_person";
       }
@@ -318,11 +317,8 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange, 
         eye.current.set(player.pos.x - Math.sin(heading) * 1.05, 1.35, player.pos.z - Math.cos(heading) * 1.05);
         aim.current.set(player.pos.x + Math.sin(heading) * 8, 1.1, player.pos.z + Math.cos(heading) * 8);
       } else if (game.cameraMode === "first_person") {
-        const headBob = game.move !== "idle" && game.mode === "play"
-          ? Math.sin(game.clock * (game.move === "run" ? 11 : 7)) * (game.move === "run" ? 0.06 : 0.035)
-          : 0;
         const standingHeight = game.seated ? 1.15 : game.crouching ? 0.85 : 1.65;
-        eye.current.set(player.pos.x, standingHeight + headBob, player.pos.z);
+        eye.current.set(player.pos.x, standingHeight, player.pos.z);
         const headingPitch = game.cameraPitch;
         aim.current.set(
           player.pos.x - Math.sin(viewYaw.current) * 8,
