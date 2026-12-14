@@ -325,9 +325,9 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange, 
         eye.current.set(player.pos.x, standingHeight + headBob, player.pos.z);
         const headingPitch = game.cameraPitch;
         aim.current.set(
-          player.pos.x + Math.sin(viewYaw.current) * 8,
+          player.pos.x - Math.sin(viewYaw.current) * 8,
           eye.current.y + headingPitch * 8,
-          player.pos.z + Math.cos(viewYaw.current) * 8,
+          player.pos.z - Math.cos(viewYaw.current) * 8,
         );
       } else {
         eye.current.set(aim.current.x + Math.sin(viewYaw.current) * CAMERA_DISTANCE * game.cameraZoom, 1.2 + (CAMERA_HEIGHT - 1.2) * game.cameraZoom, aim.current.z + Math.cos(viewYaw.current) * CAMERA_DISTANCE * game.cameraZoom);
