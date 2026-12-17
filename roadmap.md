@@ -9,9 +9,9 @@
 ## Automatic graphics and sports request
 
 - [x] Stabilize automatic low/medium/high graphics; verify slow-frame handling and cooldown in tests and the preview.
-- [ ] Add a playable full 3v3 football match with dribbling, passing, opponents, goalkeepers and mobile controls.
-- [ ] Add two innings of city cricket with batting, bowling and proper chase results, without changing campaign rules.
-- [ ] Verify both separate grounds, match controls, rules and completion; save and publish.
+- [x] Add a playable full 3v3 football match with dribbling, passing, opponents, goalkeepers and mobile controls.
+- [x] Add two innings of city cricket with batting, bowling and proper chase results, without changing campaign rules.
+- [x] Verify both separate grounds, match controls, rules and completion; save and publish.
 
 ## Vehicle analytics request
 
@@ -74,5 +74,5 @@ The attached plan schedules levels 6–20 and online multiplayer as subsequent c
 
 ## Football request
 
-- [ ] Add playable football on the field with a ball, goals, scoring and game controls.
-- [ ] Verify football rules, field interaction and existing vehicle analytics; save and publish.
+- [x] Add playable football on the field with a ball, goals, scoring and game controls.
+- [x] Verify football rules, field interaction and existing vehicle analytics; save and publish.

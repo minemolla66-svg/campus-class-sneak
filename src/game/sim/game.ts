@@ -47,6 +47,8 @@ export interface GuardState {
 }
 
 export interface CricketState {
+  innings: 1 | 2;
+  target: number;
   runs: number;
   wickets: number;
   ball: number;
@@ -139,7 +141,7 @@ export class BunkGame {
   }
 
   freshMatch(retries: number): CricketState {
-    return { runs: 0, wickets: 0, ball: 0, marker: 0, clock: 0, cooldown: 0, retries, result: "১২ রান দরকার, ৬ বল বাকি", finished: false, won: false, batter: "rafi", bowling: false, defendRuns: 0, defendBalls: 0, event: "" };
+    return { innings: 1, target: 0, runs: 0, wickets: 0, ball: 0, marker: 0, clock: 0, cooldown: 0, retries, result: "১২ রান দরকার, ৬ বল বাকি", finished: false, won: false, batter: "rafi", bowling: false, defendRuns: 0, defendBalls: 0, event: "" };
   }
 
   loadLevel(num: number): void {
@@ -579,16 +581,32 @@ export class BunkGame {
     if (match.bowling) {
       match.defendRuns += result.runs;
       match.defendBalls += 1;
-      if (match.defendBalls >= (this.level.match.bowlingDefend?.balls ?? 4)) {
+      if (this.level.num === 6 && match.defendRuns >= match.target) {
         match.finished = true;
-        match.won = match.defendRuns <= (this.level.match.bowlingDefend?.maxRuns ?? 5);
+        match.won = false;
+        match.result = "প্রতিপক্ষ লক্ষ্য পেরিয়ে জিতেছে!";
+      } else if (match.defendBalls >= (this.level.num === 6 ? 6 : this.level.match.bowlingDefend?.balls ?? 4)) {
+        match.finished = true;
+        match.won = this.level.num === 6 ? match.defendRuns < match.target : match.defendRuns <= (this.level.match.bowlingDefend?.maxRuns ?? 5);
+        if (this.level.num === 6) {
+          match.result = match.won ? "প্রতিপক্ষকে আটকে ম্যাচ জিতেছ!" : "ম্যাচ ড্র হয়েছে!";
+        }
       }
       return;
     }
     match.runs += result.runs;
     match.wickets += Number(result.out);
     match.ball += 1;
-    if (match.runs >= retryTarget(this.level.match.target, match.retries)) {
+    if (this.level.num === 6 && (match.ball >= 6 || match.wickets >= 3)) {
+      match.target = match.runs + 1;
+      match.innings = 2;
+      match.bowling = true;
+      match.defendRuns = 0;
+      match.defendBalls = 0;
+      match.ball = 0;
+      match.wickets = 0;
+      match.result = `দ্বিতীয় ইনিংস · ${match.target} রান আটকাও!`;
+    } else if (this.level.num !== 6 && match.runs >= retryTarget(this.level.match.target, match.retries)) {
       if (this.level.match.bowlingDefend === undefined) {
         match.finished = true;
         match.won = true;
