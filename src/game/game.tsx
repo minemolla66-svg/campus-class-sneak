@@ -22,6 +22,8 @@ export function ClassBunk(): ReactElement {
 
   useEffect(() => {
     game.save = loadProgress();
+    game.loadLevel(game.save.unlocked);
+    setLevel(game.save.unlocked);
     if (import.meta.env.DEV) {
       const params = new URLSearchParams(window.location.search);
       const requestedLevel = Number(params.get("level"));

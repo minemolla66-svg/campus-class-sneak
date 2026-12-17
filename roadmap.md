@@ -1,5 +1,11 @@
 # Class Bunk remaining-work delivery
 
+## Saved campaign and Google sign-in
+
+- [x] Resume the saved unlocked campaign level instead of always restarting level one.
+- [x] Verify level-one completion persistence in tests and restored level two on repeated browser reloads.
+- [ ] Add Google sign-in and account-owned progress after the player's profile-data choice is answered.
+
 ## Automatic graphics and sports request
 
 - [x] Stabilize automatic low/medium/high graphics; verify slow-frame handling and cooldown in tests and the preview.
