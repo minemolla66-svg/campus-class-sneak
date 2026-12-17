@@ -242,8 +242,9 @@ progress::-webkit-progress-value { background: var(--game-teal); }
 .party-toolbar { display: flex; align-items: center; gap: 7px; }
 .party-toolbar button { width: 48px; height: 48px; border-radius: 50%; font-size: 17px; border: 2px solid var(--game-paper); box-shadow: var(--game-shadow); }
 .party-toolbar button.active { border-color: var(--game-teal); background: var(--game-yellow); }
-.action-toolbar { display: flex; gap: 8px; align-items: center; }
+.action-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; max-width: 340px; }
 .action-toolbar button { height: 50px; min-width: 50px; box-shadow: var(--game-shadow); }
+.action-toolbar .crouch-button, .action-toolbar .interact-button { min-width: 80px; width: auto; min-height: 64px; height: auto; padding: 12px; touch-action: manipulation; white-space: normal; }
 .interact-label { position: absolute; left: 50%; bottom: 108px; transform: translateX(-50%); max-width: calc(100% - 40px); }
 .interact-label button { min-height: 46px; height: auto; white-space: normal; text-align: center; padding: 12px 20px; }
 .camera-reticle { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; transform: translate(-50%, -50%); border: 1px solid rgba(255, 255, 255, 0.82); border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); }
@@ -316,7 +317,7 @@ progress::-webkit-progress-value { background: var(--game-teal); }
   .stamina-hud { bottom: 76px; width: 160px; padding: 7px 10px; }
   .party-toolbar { position: absolute; bottom: 125px; right: 0; }
   .party-toolbar button { width: 36px; height: 36px; font-size: 13px; }
-  .action-toolbar { gap: 6px; }
+  .action-toolbar { gap: 10px; max-width: calc(100% - 140px); }
   .action-toolbar button { width: 54px; height: 54px; min-width: 54px; }
   .action-toolbar button svg { width: 22px; height: 22px; }
   .story-panel { left: 16px; right: 16px; width: auto; bottom: 20px; padding: 20px; max-height: calc(100% - 200px); }

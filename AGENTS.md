@@ -62,7 +62,8 @@ them unused.
 - Keep game rules and level data in `src/game/sim/`, rendered by `src/game/scene/` and controlled through `src/game/ui/`; this lets rules be tested without WebGL.
 - Mount the home game with `ssr: false`, and use a single scene stepper for input, simulation and camera; browser-only rendering and deterministic frame ordering prevent hydration and update bugs.
 - Store per-frame state in `BunkGame`, not React state; the HUD refreshes independently and the Canvas only remounts on level changes.
-- Render the shared streamed city around each campaign map using a visual coordinate offset, while preserving each level's smaller simulation bounds so only mission-available areas are reachable.
+- Render one bounded neighborhood directly in campaign coordinates; keep home colliders and render placements shared, so streets and mission barriers agree with what the player sees.
+- The game is built on three.js with the `3d-game` skill. Before any change to the game, its rendering or performance, read that skill when available; rendering pitfalls are easy to miss.
 - Normalize and clone each CDN-hosted GLB in the shared model helper; cached assets must not be mutated or share a scene instance.
 - Use a perspective third-person chase camera whose heading lives in `BunkGame.cameraYaw` and feeds `cameraMovement`; movement then always matches what the player sees, including after a drag-to-turn.
 - Use `?level=1..5` and dev-only `window.__game` methods `snapshot`, `sim`, `goToLevel`, `teleport`, `interact`, `timing`, and `capture` for verification; set `data-scene-ready` after loaded assets have drawn.

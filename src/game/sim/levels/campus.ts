@@ -79,15 +79,20 @@ function campusStep(step: Step): Step {
   return next;
 }
 
+export function neighborhoodHomes(width: number, height: number): Array<Rect> {
+  return [28, 45, height - 7].flatMap((z) => [width - 23, width - 9].map((x) => r(x - 4, z - 3, x + 4, z + 3)));
+}
+
 export function expandCampus(level: LevelDef): LevelDef {
   const annex = level.width + 4;
-  const width = level.width + 32;
+  const width = level.width + 72;
+  const height = level.height + 49.5;
   const rooms = [annex, annex + 14];
   const spawns = Object.fromEntries(Object.entries(level.spawns).map(([id, at]) => [id, campusPosition(at)]));
   return {
     ...level,
     width,
-    height: level.height + 9.5,
+    height,
     spawns,
     returnSpawn: campusPosition(level.returnSpawn),
     matchSpot: campusPosition(level.matchSpot),
@@ -97,9 +102,13 @@ export function expandCampus(level: LevelDef): LevelDef {
       { label: "সংযুক্ত স্কুল বারান্দা", kind: "corridor", rect: r(24, 10, width, 13.5) },
       ...rooms.map((x, index) => ({ label: index === 0 ? "সপ্তম শ্রেণি" : "নবম শ্রেণি", kind: "class", rect: r(x, 0, x + 12, 10) } satisfies LevelDef["zones"][number])),
       { label: "স্কুলের বাইরের ছয় মিটার সড়ক", kind: "road", rect: r(0, 16, width, 22) },
+      { label: "পাড়ার বড় উঠান", kind: "grass", rect: r(0, level.height + 9.5, width, height) },
+      { label: "পাড়ার প্রধান রাস্তা", kind: "road", rect: r(0, 36, width, 42) },
+      { label: "বাড়ির পাশের গলি", kind: "alley", rect: r(width - 33, 22, width - 27, height) },
     ],
     barriers: [
       ...level.barriers.filter((barrier) => !barrier.id.startsWith("cw-")).map((barrier) => campusBarrier(barrier)),
+      ...neighborhoodHomes(width, height).map((rect, index) => ({ id: `neighborhood-home-${index}`, rect, look: "high", blocksSight: true, render: false } satisfies Barrier)),
       ...hwall("cw", 10, 0, 24, [[2, 4], [12, 14]], "high"),
       door("classBackDoor", 2, 4, 10, "back_door_open"),
       ...hwall("class-front", 0, 0, 24, [], "high"),

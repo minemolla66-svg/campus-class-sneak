@@ -1,5 +1,10 @@
 # Class Bunk remaining-work delivery
 
+## Larger neighborhood and easier controls
+
+- [ ] Replace the campaign's sprawling city backdrop with one bounded neighborhood and enlarge level one's reachable streets.
+- [ ] Enlarge crouch and seat controls, remove the visible V button, and verify touch input and neighborhood boundaries.
+
 ## Saved campaign and Google sign-in
 
 - [x] Resume the saved unlocked campaign level instead of always restarting level one.

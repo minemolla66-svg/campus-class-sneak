@@ -380,19 +380,20 @@ function World({ game, keys, touch, palette, wrapper, quality, onQualityChange, 
                 ? palette.wood
                 : palette.paper;
         return (
-          <mesh key={zone.label} position={[center.x, 0, center.z]} rotation-x={-Math.PI / 2} receiveShadow>
+          <mesh key={zone.label} position={[center.x, zone.kind === "road" ? 0.025 : zone.kind === "alley" ? 0.03 : 0, center.z]} rotation-x={-Math.PI / 2} receiveShadow>
             <planeGeometry args={[zone.rect.x1 - zone.rect.x0, zone.rect.z1 - zone.rect.z0]} />
             <meshStandardMaterial color={isRoad ? palette.road : isGrass ? palette.grass : zoneColor} map={isGrass ? grass : floor} roughness={0.9} />
           </mesh>
         );
       })}
-      {game.level.num <= 6 && <group position={game.level.num === 6 ? [0, 0, 0] : [-150, 0, -150]}>
+      {game.level.num <= 6 && <group>
         <CityEnvironment
           palette={palette}
           quality={quality}
-          playerPosition={game.level.num === 6 ? game.player().pos : { x: game.player().pos.x + 150, z: game.player().pos.z + 150 }}
+          playerPosition={game.player().pos}
+          neighborhoodBounds={game.level.num === 6 ? null : { x: game.level.width, z: game.level.height }}
           gameClock={game.clock}
-          bellAt={game.level.num === 6 || game.bellAt === null ? game.bellAt : { x: game.bellAt.x + 150, z: game.bellAt.z + 150 }}
+          bellAt={game.bellAt}
           bellUntil={game.bellUntil}
         />
       </group>}

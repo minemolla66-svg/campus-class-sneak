@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent, ReactElement, RefObject } from "react";
-import { ArrowRight, Bell, BookOpen, Check, CircleHelp, Coins, Eye, EyeOff, Footprints, Hand, Layers, Lock, Pause, Play, RotateCcw, Shield, Star, Trophy, X } from "lucide-react";
+import { ArrowRight, Bell, BookOpen, Check, CircleHelp, Coins, Eye, Footprints, Hand, Layers, Lock, Pause, Play, RotateCcw, Shield, Star, Trophy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { BunkGame } from "../sim/game";
 import { FIRST_LEVELS } from "../sim/levels/first-chapter";
@@ -101,11 +101,10 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
             {(game.vehicle !== "none" || game.parkedVehicle !== null) && <Button variant="secondary" title={game.vehicle === "none" ? "যানবাহনে ওঠো" : "যানবাহন থেকে নামো"} aria-label={game.vehicle === "none" ? "যানবাহনে ওঠো" : "যানবাহন থেকে নামো"} onClick={() => { game.toggleVehicle(); }}><Footprints /></Button>}
             {game.vehicle !== "none" && <Button variant={touch.current.brake === true ? "default" : "secondary"} title="ব্রেক" aria-label="ব্রেক" onPointerDown={(event) => { event.preventDefault(); touch.current.brake = true; }} onPointerUp={() => { touch.current.brake = false; }} onPointerLeave={() => { touch.current.brake = false; }} onPointerCancel={() => { touch.current.brake = false; }}>ব্রেক</Button>}
             {game.vehicle !== "none" && <Button variant="secondary" title="বেল / হর্ন" aria-label="বেল বাজাও" onClick={() => { game.ringBell(); }}><Bell /></Button>}
-            <Button variant={game.cameraMode === "chase" ? "secondary" : "default"} title="ক্যামেরা ভিউ" aria-label="ক্যামেরা ভিউ বদলাও" aria-pressed={game.cameraMode !== "chase"} onClick={() => { game.cameraMode = game.cameraMode === "chase" ? (game.vehicle === "bike" ? "bonnet" : "first_person") : game.cameraMode === "bonnet" ? "first_person" : "chase"; }}>V</Button>
             {game.inventory.has("stone") && <Button variant="secondary" title="ঢিল ছোড়ো" aria-label="ঢিল ছোড়ো" onClick={() => { game.useItem("stone"); }}>🪨</Button>}
             {game.inventory.has("chocolate") && <Button variant="secondary" title="চকলেট দাও" aria-label="চকলেট দাও" onClick={() => { game.useItem("chocolate"); }}>🍬</Button>}
-            <Button variant={game.crouching ? "default" : "secondary"} title="লুকাও" aria-label="লুকাও বা হাঁটো" aria-pressed={game.crouching} onClick={() => { game.crouching = !game.crouching; }}>{game.crouching ? <EyeOff /> : <Eye />}</Button>
-            <Button variant="default" title={interactionLabel} aria-label={interactionLabel} onClick={() => { game.interact(); }}><Hand /></Button>
+            <Button className="crouch-button" variant={game.crouching ? "default" : "secondary"} aria-label="নিচু হও বা উঠে দাঁড়াও" aria-pressed={game.crouching} onClick={() => { game.crouching = !game.crouching; }}>{game.crouching ? "উঠে দাঁড়াও" : "নিচু হও"}</Button>
+            <Button className="interact-button" variant="default" title={interactionLabel} aria-label={interactionLabel} onClick={() => { game.interact(); }}>{nearest?.seat === true ? interactionLabel : <Hand />}</Button>
           </div>
         </div>
       </>}

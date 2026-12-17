@@ -13,6 +13,7 @@ import type { Vec2 } from "../sim/types";
 import type { QualityTier } from "./quality";
 import type { ScenePalette } from "./palette";
 import { SceneLabel } from "./label";
+import { neighborhoodHomes } from "../sim/levels/campus";
 
 const TRAFFIC = [
   { axis: "x", speed: 3.2, lane: 17.1, offset: 0, direction: 1, color: "#3d8d9f", kind: "car" },
@@ -34,6 +35,7 @@ interface CityEnvironmentProps {
   gameClock: number;
   bellAt: Vec2 | null;
   bellUntil: number;
+  neighborhoodBounds: Vec2 | null;
 }
 
 function CityChunkStreamer({ playerPosition, quality }: { playerPosition: Vec2; quality: QualityTier }): ReactElement {
@@ -83,7 +85,7 @@ function CityChunkWorld({ chunk, quality }: { chunk: CityChunk; quality: Quality
   </group>;
 }
 
-export function CityEnvironment({ palette, quality, playerPosition, gameClock, bellAt, bellUntil }: CityEnvironmentProps): ReactElement {
+export function CityEnvironment({ palette, quality, playerPosition, gameClock, bellAt, bellUntil, neighborhoodBounds }: CityEnvironmentProps): ReactElement {
   const cars = useRef<Array<Group | null>>([]);
   const pedestrians = useRef<Array<Group | null>>([]);
   const pedestrianCount = quality === "low" ? 1 : quality === "medium" ? 2 : 3;
@@ -91,14 +93,16 @@ export function CityEnvironment({ palette, quality, playerPosition, gameClock, b
 
   useFrame(({ clock }) => {
     const time = clock.elapsedTime;
-    const originX = Math.floor(playerPosition.x / 60) * 60;
-    const originZ = Math.floor(playerPosition.z / 60) * 60;
+    const originX = neighborhoodBounds === null ? Math.floor(playerPosition.x / 60) * 60 : 0;
+    const originZ = neighborhoodBounds === null ? Math.floor(playerPosition.z / 60) * 60 : 0;
     TRAFFIC.slice(0, trafficCount).forEach((car, index) => {
       const group = cars.current[index];
       if (group !== null && group !== undefined) {
-        const distance = (time * car.speed + car.offset) % (car.axis === "x" ? 52 : 44) - 4;
-        group.position.set(car.axis === "x" ? originX + distance : originX + car.lane, 0, car.axis === "x" ? originZ + car.lane : originZ + distance);
-        group.rotation.y = car.axis === "x"
+        const routeLength = neighborhoodBounds === null ? (car.axis === "x" ? 52 : 44) : neighborhoodBounds.x - 8;
+        const progress = (time * car.speed + car.offset) % routeLength;
+        const distance = car.direction === 1 ? progress + 4 : routeLength - progress + 4;
+        group.position.set(neighborhoodBounds !== null || car.axis === "x" ? originX + distance : originX + car.lane, 0, neighborhoodBounds !== null ? (car.direction === 1 ? 38 : 40) : car.axis === "x" ? originZ + car.lane : originZ + distance);
+        group.rotation.y = neighborhoodBounds !== null || car.axis === "x"
           ? car.direction === 1 ? Math.PI / 2 : -Math.PI / 2
           : car.direction === 1 ? 0 : Math.PI;
       }
@@ -108,7 +112,7 @@ export function CityEnvironment({ palette, quality, playerPosition, gameClock, b
       if (group !== null && group !== undefined) {
         const distance = (time * 0.72 + pedestrian.offset) % 40;
         const x = originX + (pedestrian.direction === 1 ? distance + 2 : 42 - distance);
-        const z = originZ + pedestrian.lane;
+        const z = neighborhoodBounds === null ? originZ + pedestrian.lane : 43.2;
         const startled = bellAt !== null && gameClock < bellUntil && Math.hypot(x - bellAt.x, z - bellAt.z) < 12;
         const sidestep = startled ? (z < bellAt.z ? -1 : 1) * 2.4 : 0;
         group.position.set(x, 0, z + sidestep);
@@ -118,9 +122,30 @@ export function CityEnvironment({ palette, quality, playerPosition, gameClock, b
   });
 
   return <group>
-    <CityChunkStreamer playerPosition={playerPosition} quality={quality} />
-    <CityRoads palette={palette} />
-    {CITY_BUILDINGS.map((building) => <CityBuilding key={building.id} building={building} />)}
+    {neighborhoodBounds === null ? <>
+      <CityChunkStreamer playerPosition={playerPosition} quality={quality} />
+      <CityRoads palette={palette} />
+      {CITY_BUILDINGS.map((building) => <CityBuilding key={building.id} building={building} />)}
+    </> : <>
+      {neighborhoodHomes(neighborhoodBounds.x, neighborhoodBounds.z).map((rect, index) => {
+        const template = CITY_BUILDINGS[index % CITY_BUILDINGS.length];
+        if (template === undefined) {
+          return null;
+        }
+        return <CityBuilding key={`neighborhood-${index}`} building={{ ...template, id: `neighborhood-${index}`, at: { x: (rect.x0 + rect.x1) / 2, z: (rect.z0 + rect.z1) / 2 }, width: rect.x1 - rect.x0, depth: rect.z1 - rect.z0 }} />;
+      })}
+      {[36, 42].map((z) => <mesh key={`footpath-${z}`} position={[neighborhoodBounds.x / 2, 0.07, z]} receiveShadow>
+        <boxGeometry args={[neighborhoodBounds.x, 0.14, 0.7]} /><meshStandardMaterial color={palette.paper} roughness={0.92} />
+      </mesh>)}
+      {Array.from({ length: Math.floor(neighborhoodBounds.x / 10) }, (_, index) => <StreetLight key={`neighborhood-lamp-${index}`} at={[index * 10 + 5, 35.4]} />)}
+      {[
+        { x: neighborhoodBounds.x / 2, z: neighborhoodBounds.z, width: neighborhoodBounds.x, depth: 0.3 },
+        { x: neighborhoodBounds.x, z: neighborhoodBounds.z / 2, width: 0.3, depth: neighborhoodBounds.z },
+        { x: 0, z: neighborhoodBounds.z / 2, width: 0.3, depth: neighborhoodBounds.z },
+      ].map((edge) => <mesh key={`edge-${edge.x}-${edge.z}`} position={[edge.x, 0.45, edge.z]} receiveShadow>
+        <boxGeometry args={[edge.width, 0.9, edge.depth]} /><meshStandardMaterial color={palette.wall} roughness={0.94} />
+      </mesh>)}
+    </>}
     {TRAFFIC.slice(0, trafficCount).map((car, index) => <group key={`traffic-${index}`} ref={(node) => { cars.current[index] = node; }}>
       <CityTrafficVehicle kind={car.kind} color={car.color} />
     </group>)}
