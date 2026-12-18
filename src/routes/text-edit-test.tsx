@@ -1,6 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import type { ReactElement } from "react";
+import { testPageTextOptions } from "@/lib/site-texts";
 
 export const Route = createFileRoute("/text-edit-test")({
+  loader: ({ context }) => context.queryClient.ensureQueryData(testPageTextOptions),
+  errorComponent: () => <main role="alert">تعذر تحميل النص. أعد تحميل الصفحة للمحاولة مجددًا.</main>,
+  notFoundComponent: () => <main>الصفحة غير موجودة.</main>,
   head: () => ({
     meta: [
       { title: "Text edit test" },
@@ -16,10 +22,11 @@ export const Route = createFileRoute("/text-edit-test")({
 });
 
 // Standalone direct-only route. No navigation links point here.
-function Index() {
+function Index(): ReactElement {
+  const { data: text } = useSuspenseQuery(testPageTextOptions);
   return (
     <main className="flex min-h-screen w-full items-center justify-center px-4" data-v="2edae0e3">
-      <p className="text-[60px] leading-[60px] font-bold" dir="ltr" />
+      <p className="text-[60px] leading-[60px] font-bold" dir="ltr">{text}</p>
     </main>
   );
 }

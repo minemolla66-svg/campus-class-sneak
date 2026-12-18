@@ -55,6 +55,8 @@ them unused.
 
 ## Game architecture
 
+- Public site text reads use a publishable-key server function and narrow read-only RLS, so page text persists in Cloud without granting visitor writes.
+
 - Adapt render quality with sustained frame-time windows and a cooldown; skip loading, paused and hidden-tab samples so graphics do not oscillate or mistake inactivity for device limits.
 
 - Keep the full small-sided football match in a deterministic simulation separate from the penalty practice rules; render both teams on the city field without affecting campaign completion.
