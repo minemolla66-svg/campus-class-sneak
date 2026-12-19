@@ -330,6 +330,13 @@ describe("playable story", () => {
     expect(bag?.at).toEqual(campusPosition({ x: 5.55, z: 3.1 }));
     expect(game.player().pos).toEqual(campusPosition({ x: 5, z: 3.1 }));
   });
+  it("places the level 2 bag beside Rafi at the start", () => {
+    const level = FIRST_LEVELS[1];
+    expect(level).toBeDefined();
+    const bag = level?.interactables.find((item) => item.id === "bag");
+    expect(bag?.at).toEqual(campusPosition({ x: 5.55, z: 1.8 }));
+    expect(Math.hypot((bag?.at.x ?? 0) - campusPosition({ x: 5, z: 1.3 }).x, (bag?.at.z ?? 0) - campusPosition({ x: 5, z: 1.3 }).z)).toBeLessThan(1.3);
+  });
   it("skips punishment and restores the latest checkpoint", () => {
     const game = new BunkGame();
     game.mode = "play";
