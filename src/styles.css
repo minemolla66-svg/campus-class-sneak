@@ -243,13 +243,17 @@ progress::-webkit-progress-value { background: var(--game-teal); }
 .party-toolbar button { width: 48px; height: 48px; border-radius: 50%; font-size: 17px; border: 2px solid var(--game-paper); box-shadow: var(--game-shadow); }
 .party-toolbar button.active { border-color: var(--game-teal); background: var(--game-yellow); }
 .action-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; max-width: 340px; }
-.action-toolbar button { height: 50px; min-width: 50px; box-shadow: var(--game-shadow); }
-.action-toolbar .crouch-button, .action-toolbar .interact-button { min-width: 80px; width: auto; min-height: 64px; height: auto; padding: 12px; touch-action: manipulation; white-space: normal; }
+.action-toolbar button { height: 56px; min-width: 56px; box-shadow: var(--game-shadow); touch-action: manipulation; }
+.action-toolbar .crouch-button, .action-toolbar .interact-button { min-width: 86px; width: auto; min-height: 68px; height: auto; padding: 12px; touch-action: manipulation; white-space: normal; font-size: 13px; font-weight: 750; }
 .interact-label { position: absolute; left: 50%; bottom: 108px; transform: translateX(-50%); max-width: calc(100% - 40px); }
 .interact-label button { min-height: 46px; height: auto; white-space: normal; text-align: center; padding: 12px 20px; }
 .camera-reticle { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; transform: translate(-50%, -50%); border: 1px solid rgba(255, 255, 255, 0.82); border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); }
 .camera-reticle span { position: absolute; left: 5px; top: 5px; width: 2px; height: 2px; border-radius: 50%; background: var(--game-yellow); }
 .story-panel { position: absolute; right: 28px; bottom: 110px; width: 340px; max-height: calc(100% - 210px); overflow: auto; border-radius: 8px; padding: 26px; background: var(--game-paper); box-shadow: var(--game-shadow); pointer-events: auto; }
+.intro-story { border: 1px solid var(--game-line); border-top: 5px solid var(--game-teal); background: linear-gradient(145deg, var(--game-paper), var(--accent)); }
+.intro-story .story-eyebrow { width: fit-content; padding: 7px 10px; border-radius: 999px; background: var(--game-yellow); color: var(--game-ink); }
+.intro-story h2 { font-size: 28px; line-height: 1.4; }
+.intro-story .intro-hint { margin: 0 0 16px; padding: 10px 12px; border-radius: 8px; background: var(--game-paper); color: var(--game-teal); font-size: 12px; font-weight: 700; }
 .story-eyebrow { display: flex; align-items: center; gap: 7px; color: var(--game-teal); font-size: 11px; font-weight: 700; margin-bottom: 12px; }
 .story-panel h2 { font-size: 26px; font-weight: 800; line-height: 1.5; margin: 0 0 10px; }
 .story-panel p { font-size: 14px; line-height: 1.9; margin: 0 0 18px; }
@@ -294,8 +298,10 @@ progress::-webkit-progress-value { background: var(--game-teal); }
 .level-stars svg { width: 15px; height: 15px; }
 .star-rewards { display: flex; gap: 12px; justify-content: center; margin: 16px 0; color: var(--game-yellow); }
 .star-rewards svg { width: 40px; height: 40px; }
-.joystick { display: block; flex: 0 0 132px; width: 132px; height: 132px; border-radius: 50%; border: 2px solid var(--game-paper); background: oklch(0.99 0.004 100 / 0.45); position: relative; touch-action: none; user-select: none; }
-.joystick-stick { width: 52px; height: 52px; position: absolute; top: 38px; left: 38px; border-radius: 50%; background: var(--game-paper); border: 3px solid var(--game-teal); box-shadow: var(--game-shadow); pointer-events: none; }
+.joystick { display: block; flex: 0 0 144px; width: 144px; height: 144px; border-radius: 50%; border: 3px solid var(--game-paper); background: oklch(0.99 0.004 100 / 0.58); position: relative; touch-action: none; user-select: none; box-shadow: var(--game-shadow); }
+.joystick::before { content: "▲"; position: absolute; top: 5px; left: 50%; transform: translateX(-50%); color: var(--game-teal); font-size: 12px; font-weight: 800; pointer-events: none; }
+.joystick::after { content: "◀　　　　 ▶"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 100%; color: var(--game-teal); font-size: 12px; font-weight: 800; white-space: pre; pointer-events: none; }
+.joystick-stick { width: 58px; height: 58px; position: absolute; top: 40px; left: 40px; border-radius: 50%; background: var(--game-paper); border: 3px solid var(--game-teal); box-shadow: var(--game-shadow); pointer-events: none; z-index: 1; }
 .loading-scene { position: absolute; inset: 0; display: grid; place-items: center; color: var(--game-teal); background: var(--game-sky); }
 @media (max-width: 700px) {
   .bunk-app { min-height: 540px; }
@@ -317,10 +323,13 @@ progress::-webkit-progress-value { background: var(--game-teal); }
   .stamina-hud { bottom: 76px; width: 160px; padding: 7px 10px; }
   .party-toolbar { position: absolute; bottom: 125px; right: 0; }
   .party-toolbar button { width: 36px; height: 36px; font-size: 13px; }
-  .action-toolbar { gap: 10px; max-width: calc(100% - 140px); }
-  .action-toolbar button { width: 54px; height: 54px; min-width: 54px; }
+  .action-toolbar { gap: 8px; max-width: calc(100% - 156px); }
+  .action-toolbar button { width: 58px; height: 58px; min-width: 58px; }
+  .action-toolbar .crouch-button, .action-toolbar .interact-button { width: auto; min-width: 86px; min-height: 68px; }
   .action-toolbar button svg { width: 22px; height: 22px; }
   .story-panel { left: 16px; right: 16px; width: auto; bottom: 20px; padding: 20px; max-height: calc(100% - 200px); }
+  .intro-story { bottom: max(20px, env(safe-area-inset-bottom)); }
+  .intro-story h2 { font-size: 24px; }
   .story-panel h2 { font-size: 22px; }
   .story-panel p { font-size: 13px; margin-bottom: 14px; }
   .story-eyebrow { margin-bottom: 8px; }
@@ -330,5 +339,7 @@ progress::-webkit-progress-value { background: var(--game-teal); }
   .interact-label { bottom: 214px; }
   .interact-label button { font-size: 12px; }
   .cricket-panel { bottom: 25px; padding: 18px; }
+  .joystick { flex-basis: 138px; width: 138px; height: 138px; }
+  .joystick-stick { top: 37px; left: 37px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
