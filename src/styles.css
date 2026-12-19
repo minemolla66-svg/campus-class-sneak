@@ -299,8 +299,9 @@ progress::-webkit-progress-value { background: var(--game-teal); }
 .star-rewards { display: flex; gap: 12px; justify-content: center; margin: 16px 0; color: var(--game-yellow); }
 .star-rewards svg { width: 40px; height: 40px; }
 .joystick { display: block; flex: 0 0 144px; width: 144px; height: 144px; border-radius: 50%; border: 3px solid var(--game-paper); background: oklch(0.99 0.004 100 / 0.58); position: relative; touch-action: none; user-select: none; box-shadow: var(--game-shadow); }
-.joystick::before { content: "▲"; position: absolute; top: 5px; left: 50%; transform: translateX(-50%); color: var(--game-teal); font-size: 12px; font-weight: 800; pointer-events: none; }
+.joystick::before { content: "▲ সামনে"; position: absolute; top: 5px; left: 50%; transform: translateX(-50%); color: var(--game-teal); font-size: 11px; font-weight: 800; pointer-events: none; white-space: nowrap; }
 .joystick::after { content: "◀　　　　 ▶"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 100%; color: var(--game-teal); font-size: 12px; font-weight: 800; white-space: pre; pointer-events: none; }
+.joystick-down { position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); color: var(--game-teal); font-size: 11px; font-weight: 800; white-space: nowrap; pointer-events: none; }
 .joystick-stick { width: 58px; height: 58px; position: absolute; top: 40px; left: 40px; border-radius: 50%; background: var(--game-paper); border: 3px solid var(--game-teal); box-shadow: var(--game-shadow); pointer-events: none; z-index: 1; }
 .loading-scene { position: absolute; inset: 0; display: grid; place-items: center; color: var(--game-teal); background: var(--game-sky); }
 @media (max-width: 700px) {

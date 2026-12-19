@@ -224,5 +224,5 @@ function Joystick({ touch }: { touch: RefObject<GameInput> }): ReactElement {
       stick.current.style.transform = "translate(0, 0)";
     }
   }
-  return <div className="joystick" aria-label="হাঁটার জয়স্টিক" onPointerDown={(event) => { if (pointer.current === null) { pointer.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); move(event); } }} onPointerMove={move} onPointerUp={release} onPointerCancel={release}><div ref={stick} className="joystick-stick" /></div>;
+  return <div className="joystick" aria-label="হাঁটার জয়স্টিক" onPointerDown={(event) => { if (pointer.current === null) { pointer.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); move(event); } }} onPointerMove={move} onPointerUp={release} onPointerCancel={release}><span className="joystick-down">▼ পেছনে</span><div ref={stick} className="joystick-stick" /></div>;
 }
