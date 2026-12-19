@@ -252,15 +252,15 @@ export class BunkGame {
       && !(item.blockFlags ?? []).some((flag) => this.flags.has(flag));
   }
 
-  nearest(): Interactable | null {
-    return this.level.interactables.filter((item) => this.available(item) && dist(item.at, this.player().pos) <= (item.radius ?? 1.2)).toSorted((a, b) => dist(a.at, this.player().pos) - dist(b.at, this.player().pos))[0] ?? null;
+  nearest(seatOnly = false): Interactable | null {
+    return this.level.interactables.filter((item) => (!seatOnly || item.seat === true) && this.available(item) && dist(item.at, this.player().pos) <= (item.radius ?? 1.2)).toSorted((a, b) => dist(a.at, this.player().pos) - dist(b.at, this.player().pos))[0] ?? null;
   }
 
-  interact(): void {
+  interact(seatOnly = false): void {
     if (this.mode !== "play" || this.paused) {
       return;
     }
-    const item = this.nearest();
+    const item = this.nearest(seatOnly);
     if (item === null) {
       const locked = this.level.interactables.find((entry) => (entry.phase === undefined || entry.phase === this.phase)
         && dist(entry.at, this.player().pos) <= (entry.radius ?? 1.2)

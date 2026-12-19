@@ -5,6 +5,32 @@ import { FIRST_LEVELS } from "./levels/first-chapter";
 import { CITY_BUILDINGS, CITY_PROTOTYPE } from "./levels/city-prototype";
 
 describe("playable story", () => {
+  it("lets the bench button sit even when the bag is nearer", () => {
+    const game = new BunkGame();
+    game.mode = "play";
+    game.seated = false;
+    game.player().pos = campusPosition({ x: 5.55, z: 3.1 });
+    expect(game.nearest()?.seat).not.toBe(true);
+    expect(game.nearest(true)?.seat).toBe(true);
+    game.interact(true);
+    expect(game.seated).toBe(true);
+    expect(game.inventory.has("bag")).toBe(false);
+    game.interact(true);
+    expect(game.seated).toBe(false);
+  });
+  it("does not sit remotely or while paused", () => {
+    const game = new BunkGame();
+    game.mode = "play";
+    game.seated = false;
+    game.paused = true;
+    game.interact(true);
+    expect(game.seated).toBe(false);
+    game.paused = false;
+    game.player().pos = { x: 70, z: 40 };
+    expect(game.nearest(true)).toBeNull();
+    game.interact(true);
+    expect(game.seated).toBe(false);
+  });
   it("lets joystick input move Rafi out of the starting bench without overlapping a bench", () => {
     const game = new BunkGame();
     game.mode = "play";

@@ -61,6 +61,8 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
   const meter = Math.max(game.teacherPenalty, game.wanted, ...game.guards.map((guard) => guard.meter));
   const alert = alertLevel(meter);
   const nearest = game.nearest();
+  const nearbySeat = game.nearest(true);
+  const seatLabel = game.seated ? "বেঞ্চ থেকে ওঠো" : "বেঞ্চে বসো";
   const interactionLabel = nearest?.seat === true && game.level.num === 1 && game.phase === "escape" && game.seated
     ? "বেঞ্চ থেকে ওঠো"
     : nearest?.label ?? "কাজ করো";
@@ -104,7 +106,8 @@ export function GameHud({ game, touch, onSave }: HudProps): ReactElement {
             {game.inventory.has("stone") && <Button variant="secondary" title="ঢিল ছোড়ো" aria-label="ঢিল ছোড়ো" onClick={() => { game.useItem("stone"); }}>🪨</Button>}
             {game.inventory.has("chocolate") && <Button variant="secondary" title="চকলেট দাও" aria-label="চকলেট দাও" onClick={() => { game.useItem("chocolate"); }}>🍬</Button>}
             <Button className="crouch-button" variant={game.crouching ? "default" : "secondary"} aria-label="নিচু হও বা উঠে দাঁড়াও" aria-pressed={game.crouching} onClick={() => { game.crouching = !game.crouching; }}>{game.crouching ? "উঠে দাঁড়াও" : "নিচু হও"}</Button>
-            <Button className="interact-button" variant="default" title={interactionLabel} aria-label={interactionLabel} onClick={() => { game.interact(); }}>{nearest?.seat === true ? interactionLabel : <Hand />}</Button>
+            {game.level.interactables.some((item) => item.seat === true) && <Button className="interact-button" variant="default" aria-label={seatLabel} disabled={nearbySeat === null} title={nearbySeat === null ? "বেঞ্চের কাছে যাও" : seatLabel} onClick={() => { game.interact(true); }}>{seatLabel}</Button>}
+            {nearest?.seat !== true && <Button className="interact-button" variant="default" title={interactionLabel} aria-label={interactionLabel} onClick={() => { game.interact(); }}><Hand /></Button>}
           </div>
         </div>
       </>}
